@@ -1,0 +1,28 @@
+.balance-amount {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.balance-amount__toggle {
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+.balance-amount__toggle:hover {
+  background: color-mix(in srgb, currentColor 12%, transparent);
+}
+
+.balance-amount__toggle:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}

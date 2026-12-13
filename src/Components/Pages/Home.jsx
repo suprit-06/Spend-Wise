@@ -1,4 +1,5 @@
 import React from "react";
+import BalanceAmount from "./BalanceAmount";
 import {
   Plus,
   Wallet,
@@ -217,7 +218,7 @@ const expensePercentage =
             <div className="balance-content">
               <h3>Room to breathe.</h3>
 
-              <h2>{formatMoney(balance)}</h2>
+              <BalanceAmount amount={balance} />
 
               <p>Everything in, minus everything out.</p>
             </div>

@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from "react";
+import BalanceAmount from "./BalanceAmount";
 
 import {
   useNavigate,
@@ -289,7 +290,7 @@ const Profile = () => {
 
               <p>Available balance</p>
 
-              <h2>{formatMoney(balance)}</h2>
+              <BalanceAmount amount={balance} />
 
             </article>
 

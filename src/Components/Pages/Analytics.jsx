@@ -1,4 +1,5 @@
 import React from "react";
+import BalanceAmount from "./BalanceAmount";
 import {
   TrendingUp,
   TrendingDown,
@@ -59,7 +60,7 @@ const Analytics = () => {
         <article className="sw-card sw-dark">
           <Wallet size={23} />
           <p>Net balance</p>
-          <h2>{formatMoney(balance)}</h2>
+          <BalanceAmount amount={balance} />
         </article>
       </div>
 

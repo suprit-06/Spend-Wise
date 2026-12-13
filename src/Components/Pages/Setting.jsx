@@ -1,7 +1,5 @@
 import React, { useState } from "react";
-
 import { useNavigate } from "react-router-dom";
-
 import {
   Bell,
   Wallet,
@@ -12,7 +10,6 @@ import {
   X,
   LoaderCircle,
 } from "lucide-react";
-
 import {
   getData,
   saveData,
@@ -20,19 +17,15 @@ import {
   getCurrentUser,
   deleteUser,
 } from "../../finance";
-
+import { confirmAction } from "./confirmAction.js";
 import "./Home.css";
 
 const Setting = () => {
-
   const navigate = useNavigate();
 
   const [preferences, setPreferences] = useState(() =>
-    getData("preferences", {
-      notifications: false,
-    })
+    getData("preferences", { notifications: false })
   );
-
   const [showDelete, setShowDelete] = useState(false);
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
@@ -40,18 +33,16 @@ const Setting = () => {
   const [message, setMessage] = useState("");
 
   const toggleNotifications = () => {
-
     const updated = {
       ...preferences,
       notifications: !preferences.notifications,
     };
 
-    saveData("preferences", updated);
     setPreferences(updated);
+    saveData("preferences", updated);
   };
 
   const exportData = () => {
-
     const data = {
       profile: getCurrentUser(),
       transactions: getData("transactions"),
@@ -60,240 +51,143 @@ const Setting = () => {
       preferences,
     };
 
-    const blob = new Blob(
-      [JSON.stringify(data, null, 2)],
-      { type: "application/json" }
-    );
-
+    const blob = new Blob([JSON.stringify(data, null, 2)], {
+      type: "application/json",
+    });
     const url = URL.createObjectURL(blob);
-
     const link = document.createElement("a");
 
     link.href = url;
     link.download = "SpendWise-backup.json";
-
     link.click();
 
     setTimeout(() => URL.revokeObjectURL(url), 1000);
-
     setMessage("Financial backup generated.");
   };
 
-  const clearData = () => {
-
-    const confirmed = window.confirm(
-      "Delete all your transactions, budgets and savings goals?"
-    );
+  const clearData = async () => {
+    const confirmed = await confirmAction({
+      title: "Clear financial records?",
+      message: "This deletes all your transactions, budgets, and savings goals.",
+      confirmLabel: "Clear records",
+      danger: true,
+    });
 
     if (!confirmed) return;
 
-    ["transactions", "budgets", "goals"].forEach(
-      removeData
-    );
-
+    ["transactions", "budgets", "goals"].forEach(removeData);
     setMessage("Your financial records have been cleared.");
   };
 
   const handleDeleteAccount = async (e) => {
-
     e.preventDefault();
-
     setLoading(true);
     setError("");
 
     try {
-
       await deleteUser(password);
-
       navigate("/register", { replace: true });
-
     } catch (err) {
-
       setError(err.message);
-
     } finally {
-
       setLoading(false);
-
     }
   };
 
   return (
     <div className="profile-settings">
-
-      {/* Preferences */}
-
       <section className="sw-card">
-
-        <span className="eyebrow">
-          PERSONAL PREFERENCES
-        </span>
-
+        <span className="eyebrow">PERSONAL PREFERENCES</span>
         <h3>Preferences</h3>
 
         <div className="sw-setting-row">
-
           <div className="sw-icon">
             <Bell size={21} />
           </div>
-
           <div className="sw-setting-text">
-
             <h4>Notifications</h4>
-
-            <p>
-              Save your preference for future reminders.
-            </p>
-
+            <p>Save your preference for future reminders.</p>
           </div>
-
           <button
             role="switch"
             aria-checked={preferences.notifications}
             aria-label="Notification preference"
-            className={
-              `sw-switch ${
-                preferences.notifications ? "enabled" : ""
-              }`
-            }
+            className={`sw-switch ${preferences.notifications ? "enabled" : ""}`}
             onClick={toggleNotifications}
           >
             <span />
           </button>
-
         </div>
 
         <div className="sw-setting-row">
-
           <div className="sw-icon">
             <Wallet size={21} />
           </div>
-
           <div className="sw-setting-text">
-
             <h4>Currency</h4>
-
             <p>Indian Rupee</p>
-
           </div>
-
-          <span className="currency-label">
-            INR ₹
-          </span>
-
+          <span className="currency-label">INR ₹</span>
         </div>
-
       </section>
 
-      {/* Privacy */}
-
       <section className="sw-card">
-
-        <span className="eyebrow">
-          YOUR DATA, YOUR CONTROL
-        </span>
-
+        <span className="eyebrow">YOUR DATA, YOUR CONTROL</span>
         <h3>Privacy and data</h3>
 
         <div className="sw-setting-row">
-
           <div className="sw-icon">
             <ShieldCheck size={21} />
           </div>
-
           <div className="sw-setting-text">
-
             <h4>Local data storage</h4>
-
-            <p>
-              Financial records are stored in your browser.
-            </p>
-
+            <p>Financial records are stored in your browser.</p>
           </div>
-
         </div>
 
         <div className="sw-setting-row">
-
           <div className="sw-icon">
             <Download size={21} />
           </div>
-
           <div className="sw-setting-text">
-
             <h4>Export financial data</h4>
-
-            <p>
-              Download a JSON backup of your account records.
-            </p>
-
+            <p>Download a JSON backup of your account records.</p>
           </div>
-
-          <button
-            className="sw-secondary"
-            onClick={exportData}
-          >
+          <button className="sw-secondary" onClick={exportData}>
             Export
           </button>
-
         </div>
 
         <div className="sw-setting-row">
-
           <div className="sw-icon">
             <Trash2 size={21} />
           </div>
-
           <div className="sw-setting-text">
-
             <h4>Clear financial data</h4>
-
-            <p>
-              Remove transactions, budgets and savings goals.
-            </p>
-
+            <p>Remove transactions, budgets and savings goals.</p>
           </div>
-
-          <button
-            className="sw-danger"
-            onClick={clearData}
-          >
+          <button className="sw-danger" onClick={clearData}>
             Clear data
           </button>
-
         </div>
 
-        {message && (
-          <div className="auth-success">
-            {message}
-          </div>
-        )}
-
+        {message && <div className="auth-success">{message}</div>}
       </section>
 
-      {/* Danger zone */}
-
       <section className="sw-card profile-danger-zone">
-
         <span className="eyebrow">ACCOUNT MANAGEMENT</span>
-
         <h3>Delete account</h3>
 
         <div className="sw-setting-row">
-
           <div className="sw-icon danger-icon">
             <UserX size={21} />
           </div>
-
           <div className="sw-setting-text">
-
             <h4>Permanently delete account</h4>
-
             <p>
-              Your account and associated financial records
-              will be permanently removed from this browser.
+              Your account and associated financial records will be permanently
+              removed from this browser.
             </p>
-
           </div>
 
           <button
@@ -306,23 +200,14 @@ const Setting = () => {
           >
             Delete account
           </button>
-
         </div>
-
       </section>
 
-      {/* Delete confirmation modal */}
-
       {showDelete && (
-
         <div className="sw-overlay">
-
           <div className="sw-modal">
-
             <div className="sw-toolbar">
-
               <h3>Delete your account?</h3>
-
               <button
                 className="sw-icon-button"
                 aria-label="Close"
@@ -331,23 +216,15 @@ const Setting = () => {
               >
                 <X size={21} />
               </button>
-
             </div>
 
             <p>
-              This action cannot be undone. Enter your
-              password to confirm account deletion.
+              This action cannot be undone. Enter your password to confirm
+              account deletion.
             </p>
 
-            <form
-              className="sw-form"
-              onSubmit={handleDeleteAccount}
-            >
-
-              <label htmlFor="delete-password">
-                Confirm password
-              </label>
-
+            <form className="sw-form" onSubmit={handleDeleteAccount}>
+              <label htmlFor="delete-password">Confirm password</label>
               <input
                 id="delete-password"
                 type="password"
@@ -357,30 +234,17 @@ const Setting = () => {
                 required
               />
 
-              {error && (
-                <div className="auth-error">
-                  {error}
-                </div>
-              )}
+              {error && <div className="auth-error">{error}</div>}
 
-              <button
-                type="submit"
-                className="sw-danger"
-                disabled={loading}
-              >
-
+              <button type="submit" className="sw-danger" disabled={loading}>
                 {loading ? (
                   <>
-                    <LoaderCircle
-                      size={18}
-                      className="auth-spinner"
-                    />
+                    <LoaderCircle size={18} className="auth-spinner" />
                     Deleting...
                   </>
                 ) : (
                   "Permanently delete account"
                 )}
-
               </button>
 
               <button
@@ -391,15 +255,10 @@ const Setting = () => {
               >
                 Cancel
               </button>
-
             </form>
-
           </div>
-
         </div>
-
       )}
-
     </div>
   );
 };

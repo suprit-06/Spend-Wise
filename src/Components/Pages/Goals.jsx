@@ -1,12 +1,7 @@
 import React, { useState } from "react";
 import { Target, Plus, Trash2, CheckCircle } from "lucide-react";
-
-import {
-  getData,
-  saveData,
-  formatMoney,
-} from "../../finance";
-
+import { getData, saveData, formatMoney } from "../../finance";
+import { confirmAction } from "./confirmAction.js";
 import "./Home.css";
 
 const Goals = () => {
@@ -16,8 +11,8 @@ const Goals = () => {
   const [contributions, setContributions] = useState({});
 
   const updateGoals = (updated) => {
-    saveData("goals", updated);
     setGoals(updated);
+    saveData("goals", updated);
   };
 
   const addGoal = (e) => {
@@ -46,9 +41,7 @@ const Goals = () => {
 
     updateGoals(
       goals.map((goal) =>
-        goal.id === id
-          ? { ...goal, saved: goal.saved + amount }
-          : goal
+        goal.id === id ? { ...goal, saved: goal.saved + amount } : goal
       )
     );
 
@@ -58,8 +51,15 @@ const Goals = () => {
     });
   };
 
-  const deleteGoal = (id) => {
-    if (!window.confirm("Delete this savings goal?")) return;
+  const deleteGoal = async (id) => {
+    const confirmed = await confirmAction({
+      title: "Delete savings goal?",
+      message: "This savings goal and its progress will be removed.",
+      confirmLabel: "Delete goal",
+      danger: true,
+    });
+
+    if (!confirmed) return;
 
     updateGoals(goals.filter((goal) => goal.id !== id));
   };
@@ -76,7 +76,6 @@ const Goals = () => {
 
       <section className="sw-card">
         <h3>Create a savings goal</h3>
-
         <form className="sw-inline-form" onSubmit={addGoal}>
           <input
             placeholder="Goal name"
@@ -128,11 +127,7 @@ const Goals = () => {
               <p>Target: {formatMoney(goal.target)}</p>
 
               <div className="sw-progress">
-                <div
-                  style={{
-                    width: `${Math.min(percentage, 100)}%`,
-                  }}
-                />
+                <div style={{ width: `${Math.min(percentage, 100)}%` }} />
               </div>
 
               <small>

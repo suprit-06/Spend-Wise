@@ -1,0 +1,88 @@
+.spendwise-confirm {
+  width: min(420px, calc(100% - 32px));
+  box-sizing: border-box;
+  margin: auto;
+  padding: 24px;
+  border: 1px solid #3b4658;
+  border-radius: 20px;
+  background: #172033;
+  color: #f8fafc;
+  box-shadow: 0 24px 80px rgb(0 0 0 / 35%);
+}
+
+.spendwise-confirm[open] {
+  animation: spendwise-confirm-enter 180ms ease-out;
+}
+
+.spendwise-confirm::backdrop {
+  background: rgb(7 12 22 / 65%);
+  backdrop-filter: blur(4px);
+}
+
+.spendwise-confirm h2 {
+  margin: 0 0 8px;
+  font-size: 1.25rem;
+}
+
+.spendwise-confirm p {
+  margin: 0;
+  color: #cbd5e1;
+  line-height: 1.5;
+}
+
+.spendwise-confirm__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 24px;
+}
+
+.spendwise-confirm button {
+  min-height: 44px;
+  padding: 10px 16px;
+  border: 0;
+  border-radius: 10px;
+  background: #344158;
+  color: #f8fafc;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.spendwise-confirm button:hover {
+  filter: brightness(1.12);
+}
+
+.spendwise-confirm button:focus-visible {
+  outline: 2px solid #f8fafc;
+  outline-offset: 3px;
+}
+
+.spendwise-confirm .spendwise-confirm__primary {
+  background: #2563eb;
+  color: white;
+}
+
+.spendwise-confirm .spendwise-confirm__danger {
+  background: #b91c1c;
+  color: white;
+}
+
+@keyframes spendwise-confirm-enter {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spendwise-confirm[open] {
+    animation: none;
+  }
+}

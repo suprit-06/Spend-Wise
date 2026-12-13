@@ -1,62 +1,178 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
+  ArrowDownLeft,
+  ArrowUpRight,
+  ChevronDown,
+  Pencil,
   Plus,
   Search,
   Trash2,
-  ArrowDownLeft,
-  ArrowUpRight,
   X,
 } from "lucide-react";
 import {
+  categories,
+  formatMoney,
   getTransactions,
   saveData,
-  formatMoney,
-  categories,
 } from "../../finance";
 import { confirmAction } from "./confirmAction.js";
 import "./Home.css";
+
+const PAGE_SIZE = 6;
+const EDIT_WINDOW_MS = 30 * 60 * 1000;
+
+function createEmptyForm() {
+  const today = new Date();
+  const year = today.getFullYear();
+  const month = String(today.getMonth() + 1).padStart(2, "0");
+  const day = String(today.getDate()).padStart(2, "0");
+
+  return {
+    title: "",
+    amount: "",
+    type: "expense",
+    category: "Food",
+    date: `${year}-${month}-${day}`,
+  };
+}
+
+function getCreatedTime(transaction) {
+  return Date.parse(transaction.createdAt);
+}
+
+function canEdit(transaction, now) {
+  const createdTime = getCreatedTime(transaction);
+  return now >= createdTime && now < createdTime + EDIT_WINDOW_MS;
+}
+
+function newestFirst(a, b) {
+  const aTime = getCreatedTime(a);
+  const bTime = getCreatedTime(b);
+
+  // Older records keep their original list order.
+  return (Number.isFinite(bTime) ? bTime : 0)
+    - (Number.isFinite(aTime) ? aTime : 0);
+}
 
 const Transaction = () => {
   const [transactions, setTransactions] = useState(getTransactions);
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState("all");
+  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
   const [showForm, setShowForm] = useState(false);
+  const [editingId, setEditingId] = useState(null);
+  const [form, setForm] = useState(createEmptyForm);
+  const [error, setError] = useState("");
+  const [now, setNow] = useState(Date.now);
 
-  const initialForm = {
-    title: "",
-    amount: "",
-    type: "expense",
-    category: "Food",
-    date: new Date().toLocaleDateString("en-CA"),
+  useEffect(() => {
+    const nextExpiry = transactions.reduce((earliest, transaction) => {
+      const expiry = getCreatedTime(transaction) + EDIT_WINDOW_MS;
+      return expiry > now ? Math.min(earliest, expiry) : earliest;
+    }, Infinity);
+
+    if (!Number.isFinite(nextExpiry)) return;
+
+    const timeout = window.setTimeout(
+      () => setNow(Date.now()),
+      Math.max(0, nextExpiry - Date.now())
+    );
+
+    return () => window.clearTimeout(timeout);
+  }, [transactions, now]);
+
+  const openAddForm = () => {
+    setEditingId(null);
+    setForm(createEmptyForm());
+    setError("");
+    setShowForm(true);
   };
 
-  const [form, setForm] = useState(initialForm);
+  const openEditForm = (transaction) => {
+    const currentTime = Date.now();
+    setNow(currentTime);
 
-  const handleChange = (e) => {
+    if (!canEdit(transaction, currentTime)) return;
+
+    setEditingId(transaction.id);
     setForm({
-      ...form,
-      [e.target.name]: e.target.value,
+      title: transaction.title,
+      amount: String(transaction.amount),
+      type: transaction.type,
+      category: transaction.category,
+      date: transaction.date,
     });
+    setError("");
+    setShowForm(true);
   };
 
-  const addTransaction = (e) => {
-    e.preventDefault();
-
-    if (!form.title.trim() || Number(form.amount) <= 0) return;
-
-    const updated = [
-      {
-        ...form,
-        id: crypto.randomUUID(),
-        amount: Number(form.amount),
-      },
-      ...transactions,
-    ];
-
-    setTransactions(updated);
-    saveData("transactions", updated);
-    setForm(initialForm);
+  const closeForm = () => {
     setShowForm(false);
+    setEditingId(null);
+    setError("");
+  };
+
+  const handleChange = (event) => {
+    const { name, value } = event.target;
+    setForm((current) => ({ ...current, [name]: value }));
+  };
+
+  const saveTransaction = (event) => {
+    event.preventDefault();
+
+    const title = form.title.trim();
+    const amount = Number(form.amount);
+
+    if (!title || !Number.isFinite(amount) || amount <= 0) {
+      setError("Enter a transaction name and an amount greater than zero.");
+      return;
+    }
+
+    const currentTime = Date.now();
+    const currentTransactions = getTransactions();
+    const values = { ...form, title, amount };
+    let updated;
+
+    if (editingId === null) {
+      updated = [
+        {
+          ...values,
+          id: crypto.randomUUID(),
+          createdAt: new Date(currentTime).toISOString(),
+        },
+        ...currentTransactions,
+      ];
+    } else {
+      const original = currentTransactions.find(
+        (transaction) => transaction.id === editingId
+      );
+
+      if (!original || !canEdit(original, currentTime)) {
+        setNow(currentTime);
+        setTransactions(currentTransactions);
+        setError(
+          original
+            ? "The 30-minute edit window has ended."
+            : "This transaction no longer exists."
+        );
+        return;
+      }
+
+      updated = currentTransactions.map((transaction) =>
+        transaction.id === editingId
+          ? { ...transaction, ...values }
+          : transaction
+      );
+    }
+
+    try {
+      saveData("transactions", updated);
+      setTransactions(updated);
+      setNow(currentTime);
+      closeForm();
+    } catch {
+      setError("Couldn’t save the transaction. Please try again.");
+    }
   };
 
   const deleteTransaction = async (id) => {
@@ -69,20 +185,37 @@ const Transaction = () => {
 
     if (!confirmed) return;
 
-    const updated = transactions.filter((item) => item.id !== id);
-    setTransactions(updated);
-    saveData("transactions", updated);
+    const updated = getTransactions().filter((item) => item.id !== id);
+
+    try {
+      saveData("transactions", updated);
+      setTransactions(updated);
+      setError("");
+    } catch {
+      setError("Couldn’t delete the transaction. Please try again.");
+    }
   };
 
-  const filtered = transactions.filter((item) => {
-    const matchesSearch = `${item.title} ${item.category}`
-      .toLowerCase()
-      .includes(search.toLowerCase());
+  const query = search.trim().toLowerCase();
 
-    const matchesType = filter === "all" || item.type === filter;
+  const filtered = transactions
+    .filter((item) => {
+      const matchesSearch = `${item.title} ${item.category}`
+        .toLowerCase()
+        .includes(query);
+      const matchesType = filter === "all" || item.type === filter;
 
-    return matchesSearch && matchesType;
-  });
+      return matchesSearch && matchesType;
+    })
+    .sort(newestFirst);
+
+  const visibleTransactions = filtered.slice(0, visibleCount);
+  const editingTransaction = transactions.find(
+    (transaction) => transaction.id === editingId
+  );
+  const editExpired =
+    editingId !== null &&
+    (!editingTransaction || !canEdit(editingTransaction, now));
 
   return (
     <main className="sw-page">
@@ -93,110 +226,193 @@ const Transaction = () => {
           <p>Understand where your money comes and goes.</p>
         </div>
 
-        <button className="sw-primary" onClick={() => setShowForm(true)}>
-          <Plus size={18} /> Add transaction
+        <button type="button" className="sw-primary" onClick={openAddForm}>
+          <Plus size={18} aria-hidden="true" /> Add transaction
         </button>
       </header>
 
       <section className="sw-card">
         <div className="sw-toolbar">
           <div className="sw-search">
-            <Search size={18} />
+            <Search size={18} aria-hidden="true" />
             <input
+              aria-label="Search transactions"
               placeholder="Search transactions..."
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
+              onChange={(event) => {
+                setSearch(event.target.value);
+                setVisibleCount(PAGE_SIZE);
+              }}
             />
           </div>
 
-          <select value={filter} onChange={(e) => setFilter(e.target.value)}>
+          <select
+            aria-label="Filter by transaction type"
+            value={filter}
+            onChange={(event) => {
+              setFilter(event.target.value);
+              setVisibleCount(PAGE_SIZE);
+            }}
+          >
             <option value="all">All transactions</option>
             <option value="income">Income</option>
             <option value="expense">Expenses</option>
           </select>
         </div>
 
+        {!showForm && error && (
+          <p className="auth-error" role="alert">{error}</p>
+        )}
+
         {filtered.length === 0 ? (
           <div className="sw-empty">
-            <h3>Nothing to show yet.</h3>
-            <p>Your transactions will appear here.</p>
+            <h3>{transactions.length ? "No matching transactions" : "Nothing to show yet."}</h3>
+            <p>
+              {transactions.length
+                ? "Try a different search or filter."
+                : "Your transactions will appear here."}
+            </p>
           </div>
         ) : (
-          <div className="sw-table-wrapper">
-            <table className="sw-table">
-              <thead>
-                <tr>
-                  <th>Transaction</th>
-                  <th>Category</th>
-                  <th>Date</th>
-                  <th>Amount</th>
-                  <th>Action</th>
-                </tr>
-              </thead>
-
-              <tbody>
-                {filtered.map((item) => (
-                  <tr key={item.id}>
-                    <td>
-                      <div className="sw-transaction-name">
-                        <div className="sw-icon">
-                          {item.type === "income" ? (
-                            <ArrowDownLeft size={18} />
-                          ) : (
-                            <ArrowUpRight size={18} />
-                          )}
-                        </div>
-                        {item.title}
-                      </div>
-                    </td>
-                    <td>{item.category}</td>
-                    <td>{item.date}</td>
-                    <td className={`sw-${item.type}`}>
-                      {item.type === "income" ? "+" : "-"}
-                      {formatMoney(item.amount)}
-                    </td>
-                    <td>
-                      <button
-                        className="sw-icon-button"
-                        onClick={() => deleteTransaction(item.id)}
-                        aria-label="Delete transaction"
-                      >
-                        <Trash2 size={17} />
-                      </button>
-                    </td>
+          <>
+            <div className="sw-table-wrapper">
+              <table className="sw-table">
+                <thead>
+                  <tr>
+                    <th>Transaction</th>
+                    <th>Category</th>
+                    <th>Date</th>
+                    <th>Amount</th>
+                    <th>Actions</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+
+                <tbody>
+                  {visibleTransactions.map((item) => {
+                    const editable = canEdit(item, now);
+                    const hasTimestamp = Number.isFinite(getCreatedTime(item));
+                    const editLabel = editable
+                      ? "Edit transaction"
+                      : hasTimestamp
+                        ? "The 30-minute edit window has ended"
+                        : "Editing is unavailable for this older transaction";
+
+                    return (
+                      <tr key={item.id}>
+                        <td>
+                          <div className="sw-transaction-name">
+                            <div className="sw-icon">
+                              {item.type === "income" ? (
+                                <ArrowDownLeft size={18} aria-hidden="true" />
+                              ) : (
+                                <ArrowUpRight size={18} aria-hidden="true" />
+                              )}
+                            </div>
+                            {item.title}
+                          </div>
+                        </td>
+
+                        <td>{item.category}</td>
+                        <td>{item.date}</td>
+
+                        <td className={`sw-${item.type}`}>
+                          {item.type === "income" ? "+" : "-"}
+                          {formatMoney(item.amount)}
+                        </td>
+
+                        <td>
+                          <button
+                            type="button"
+                            className="sw-icon-button"
+                            onClick={() => openEditForm(item)}
+                            disabled={!editable}
+                            style={editable ? undefined : { opacity: 0.45, cursor: "not-allowed" }}
+                            title={editLabel}
+                            aria-label={`${editLabel}: ${item.title}`}
+                          >
+                            <Pencil size={17} aria-hidden="true" />
+                          </button>
+
+                          <button
+                            type="button"
+                            className="sw-icon-button"
+                            onClick={() => deleteTransaction(item.id)}
+                            title="Delete transaction"
+                            aria-label={`Delete transaction: ${item.title}`}
+                          >
+                            <Trash2 size={17} aria-hidden="true" />
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+
+            <div
+              className="sw-between"
+              style={{ marginTop: 16, flexWrap: "wrap", gap: 12 }}
+            >
+              <small aria-live="polite">
+                Showing {visibleTransactions.length} of {filtered.length} transactions
+              </small>
+
+              {visibleCount < filtered.length && (
+                <button
+                  type="button"
+                  className="sw-secondary"
+                  onClick={() => setVisibleCount((count) => count + PAGE_SIZE)}
+                >
+                  Show more <ChevronDown size={16} aria-hidden="true" />
+                </button>
+              )}
+            </div>
+          </>
         )}
       </section>
 
       {showForm && (
         <div className="sw-overlay">
-          <div className="sw-modal">
+          <div
+            className="sw-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="transaction-form-title"
+            onKeyDown={(event) => {
+              if (event.key === "Escape") closeForm();
+            }}
+          >
             <div className="sw-toolbar">
-              <h2>Add transaction</h2>
+              <h2 id="transaction-form-title">
+                {editingId === null ? "Add transaction" : "Edit transaction"}
+              </h2>
+
               <button
+                type="button"
                 className="sw-icon-button"
-                onClick={() => setShowForm(false)}
+                onClick={closeForm}
+                aria-label="Close transaction form"
               >
-                <X size={20} />
+                <X size={20} aria-hidden="true" />
               </button>
             </div>
 
-            <form className="sw-form" onSubmit={addTransaction}>
-              <label>Transaction name</label>
+            <form className="sw-form" onSubmit={saveTransaction}>
+              <label htmlFor="transaction-title">Transaction name</label>
               <input
+                id="transaction-title"
                 name="title"
                 placeholder="e.g. Monthly salary"
                 value={form.title}
                 onChange={handleChange}
+                autoFocus
                 required
               />
 
-              <label>Amount</label>
+              <label htmlFor="transaction-amount">Amount</label>
               <input
+                id="transaction-amount"
                 type="number"
                 name="amount"
                 min="0.01"
@@ -206,14 +422,20 @@ const Transaction = () => {
                 required
               />
 
-              <label>Transaction type</label>
-              <select name="type" value={form.type} onChange={handleChange}>
+              <label htmlFor="transaction-type">Transaction type</label>
+              <select
+                id="transaction-type"
+                name="type"
+                value={form.type}
+                onChange={handleChange}
+              >
                 <option value="expense">Expense</option>
                 <option value="income">Income</option>
               </select>
 
-              <label>Category</label>
+              <label htmlFor="transaction-category">Category</label>
               <select
+                id="transaction-category"
                 name="category"
                 value={form.category}
                 onChange={handleChange}
@@ -223,8 +445,9 @@ const Transaction = () => {
                 ))}
               </select>
 
-              <label>Date</label>
+              <label htmlFor="transaction-date">Date</label>
               <input
+                id="transaction-date"
                 type="date"
                 name="date"
                 value={form.date}
@@ -232,8 +455,21 @@ const Transaction = () => {
                 required
               />
 
-              <button className="sw-primary" type="submit">
-                Save transaction
+              {(error || editExpired) && (
+                <p className="auth-error" role="alert">
+                  {error ||
+                    (editingTransaction
+                      ? "The 30-minute edit window has ended."
+                      : "This transaction no longer exists.")}
+                </p>
+              )}
+
+              <button
+                className="sw-primary"
+                type="submit"
+                disabled={editExpired}
+              >
+                {editingId === null ? "Save transaction" : "Save changes"}
               </button>
             </form>
           </div>

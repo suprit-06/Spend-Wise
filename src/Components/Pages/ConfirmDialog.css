@@ -1,33 +1,40 @@
 .spendwise-confirm {
-  width: min(420px, calc(100% - 32px));
   box-sizing: border-box;
+  width: min(460px, calc(100% - 32px));
+  max-height: 90vh;
+  overflow-y: auto;
   margin: auto;
-  padding: 24px;
-  border: 1px solid #3b4658;
-  border-radius: 20px;
-  background: #172033;
-  color: #f8fafc;
-  box-shadow: 0 24px 80px rgb(0 0 0 / 35%);
+  padding: clamp(20px, 5vw, 30px);
+  border: 1px solid #d7dfd5;
+  border-radius: 25px;
+  background: #fcfdfb;
+  color: #252b26;
+  font-family: inherit;
+  box-shadow: 0 20px 60px #202b2525;
 }
 
 .spendwise-confirm[open] {
-  animation: spendwise-confirm-enter 180ms ease-out;
+  animation: spendwise-confirm-enter 220ms ease-out;
 }
 
 .spendwise-confirm::backdrop {
-  background: rgb(7 12 22 / 65%);
-  backdrop-filter: blur(4px);
+  background: #202b2555;
+  backdrop-filter: blur(7px);
 }
 
 .spendwise-confirm h2 {
   margin: 0 0 8px;
-  font-size: 1.25rem;
+  color: #29362f;
+  font-size: 1.375rem;
+  font-weight: 700;
+  line-height: 1.25;
 }
 
 .spendwise-confirm p {
   margin: 0;
-  color: #cbd5e1;
-  line-height: 1.5;
+  color: #46584a;
+  font-size: 0.9375rem;
+  line-height: 1.6;
 }
 
 .spendwise-confirm__actions {
@@ -40,33 +47,46 @@
 
 .spendwise-confirm button {
   min-height: 44px;
-  padding: 10px 16px;
-  border: 0;
-  border-radius: 10px;
-  background: #344158;
-  color: #f8fafc;
+  padding: 12px 20px;
+  border: 1px solid #d7dfd5;
+  border-radius: 30px;
+  background: transparent;
+  color: #46584a;
   font: inherit;
+  font-size: 13px;
   font-weight: 600;
   cursor: pointer;
+  transition: background-color 180ms ease, border-color 180ms ease;
 }
 
 .spendwise-confirm button:hover {
-  filter: brightness(1.12);
+  background: #e4ebe2;
 }
 
 .spendwise-confirm button:focus-visible {
-  outline: 2px solid #f8fafc;
+  outline: 2px solid #405346;
   outline-offset: 3px;
 }
 
-.spendwise-confirm .spendwise-confirm__primary {
-  background: #2563eb;
-  color: white;
+.spendwise-confirm button[data-variant="primary"] {
+  border-color: #29362f;
+  background: #29362f;
+  color: #ffffff;
 }
 
-.spendwise-confirm .spendwise-confirm__danger {
-  background: #b91c1c;
-  color: white;
+.spendwise-confirm button[data-variant="primary"]:hover {
+  border-color: #405346;
+  background: #405346;
+}
+
+.spendwise-confirm button[data-variant="danger"] {
+  border-color: #ead3ce;
+  background: #f5e8e5;
+  color: #88433b;
+}
+
+.spendwise-confirm button[data-variant="danger"]:hover {
+  background: #ecd5d0;
 }
 
 @keyframes spendwise-confirm-enter {
@@ -81,8 +101,18 @@
   }
 }
 
+@media (max-width: 420px) {
+  .spendwise-confirm__actions > button {
+    flex: 1 1 100%;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .spendwise-confirm[open] {
     animation: none;
+  }
+
+  .spendwise-confirm button {
+    transition: none;
   }
 }

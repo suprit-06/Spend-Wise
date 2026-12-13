@@ -461,40 +461,6 @@ const expensePercentage =
         </footer>
 
       </div>
-
-      {/* Floating Quick Navigation */}
-
-      <div className="quick-navigation">
-
-        <button onClick={() => navigate("/home")}>
-          <LayoutGrid size={19} />
-        </button>
-
-        <button
-          title="Analytics"
-          aria-label="Analytics"
-          onClick={() => navigate("/analytics")}
-        >
-          <ChartNoAxesCombined size={19} />
-        </button>
-
-        <button
-          title="Transactions"
-          aria-label="Transactions"
-          onClick={() => navigate("/transactions")}
-        >
-          <List size={19} />
-        </button>
-
-        <button
-          title="Add transaction"
-          aria-label="Add transaction"
-          onClick={() => navigate("/transactions")}
-        >
-          <Plus size={20} />
-        </button>
-
-      </div>
     </main>
   );
 };

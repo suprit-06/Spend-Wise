@@ -1,67 +1,142 @@
 const ACCOUNT_KEY = "spendwise_accounts";
 const SESSION_KEY = "spendwise_session";
 
-const isObject = value => value !== null && typeof value === "object" && !Array.isArray(value);
-const isNumber = value => typeof value === "number" && Number.isFinite(value);
+const isObject = (value) =>
+  value !== null && typeof value === "object" && !Array.isArray(value);
+
+const isNumber = (value) =>
+  typeof value === "number" && Number.isFinite(value);
+
 const validRecord = {
-  transactions: item => isObject(item) && typeof item.id === "string" && typeof item.title === "string" && typeof item.category === "string" && typeof item.date === "string" && ["income", "expense"].includes(item.type) && isNumber(item.amount),
-  budgets: item => isObject(item) && typeof item.id === "string" && typeof item.category === "string" && isNumber(item.limit) && item.limit > 0,
-  goals: item => isObject(item) && typeof item.id === "string" && typeof item.name === "string" && isNumber(item.target) && item.target > 0 && isNumber(item.saved),
+  transactions: (item) =>
+    isObject(item) &&
+    typeof item.id === "string" &&
+    typeof item.title === "string" &&
+    typeof item.category === "string" &&
+    typeof item.date === "string" &&
+    ["income", "expense"].includes(item.type) &&
+    isNumber(item.amount),
+
+  budgets: (item) =>
+    isObject(item) &&
+    typeof item.id === "string" &&
+    typeof item.category === "string" &&
+    isNumber(item.limit) &&
+    item.limit > 0,
+
+  goals: (item) =>
+    isObject(item) &&
+    typeof item.id === "string" &&
+    typeof item.name === "string" &&
+    isNumber(item.target) &&
+    item.target > 0 &&
+    isNumber(item.saved),
+
+  transactionCategories: (name) =>
+    typeof name === "string" &&
+    name.trim().length > 0 &&
+    name.trim().length <= 40,
 };
+
 const readStorage = (key, fallback, kind) => {
   const raw = localStorage.getItem(key);
   if (raw === null) return fallback;
+
   let value;
-  try { value = JSON.parse(raw); } catch { /* Keep the original unchanged. */ }
-  // Older records may contain numeric form values as strings; normalize in memory only.
+
+  try {
+    value = JSON.parse(raw);
+  } catch {
+    // Keep the original stored value available for recovery.
+  }
+
+  // Normalize numeric strings from older records in memory.
   if (Array.isArray(value)) {
-    const fields = { transactions: ["amount"], budgets: ["limit"], goals: ["target", "saved"] }[kind] || [];
-    value = value.map(item => {
+    const fields = {
+      transactions: ["amount"],
+      budgets: ["limit"],
+      goals: ["target", "saved"],
+    }[kind] || [];
+
+    value = value.map((item) => {
       if (!isObject(item)) return item;
+
       const copy = { ...item };
+
       for (const field of fields) {
-        if (typeof copy[field] === "string" && copy[field].trim() !== "" && Number.isFinite(Number(copy[field]))) copy[field] = Number(copy[field]);
+        if (
+          typeof copy[field] === "string" &&
+          copy[field].trim() !== "" &&
+          Number.isFinite(Number(copy[field]))
+        ) {
+          copy[field] = Number(copy[field]);
+        }
       }
+
       return copy;
     });
   }
-  const valid = kind === "preferences"
-    ? isObject(value) && (value.notifications === undefined || typeof value.notifications === "boolean")
-    : validRecord[kind] && Array.isArray(value) && value.every(validRecord[kind]);
-  if (!valid) throw new Error(`Stored ${kind} data is unreadable (key: ${key}). Back it up using browser developer tools and restore a valid backup before continuing.`);
+
+  const valid =
+    kind === "preferences"
+      ? isObject(value) &&
+        (value.notifications === undefined ||
+          typeof value.notifications === "boolean")
+      : validRecord[kind] &&
+        Array.isArray(value) &&
+        value.every(validRecord[kind]);
+
+  if (!valid) {
+    throw new Error(
+      `Stored ${kind} data is unreadable (key: ${key}). Back it up using browser developer tools and restore a valid backup before continuing.`
+    );
+  }
+
   return value;
 };
 
 export const getAccounts = () => {
   const raw = localStorage.getItem(ACCOUNT_KEY);
   if (raw === null) return [];
+
   let accounts;
-  try { accounts = JSON.parse(raw); } catch { /* Preserve the unreadable value. */ }
-  if (!Array.isArray(accounts) || !accounts.every((account) =>
-    account && typeof account.id === "string" && typeof account.email === "string" &&
-    typeof account.salt === "string" && typeof account.passwordHash === "string")) {
-    throw new Error("Account storage is unreadable. Do not clear browser data; back up spendwise_accounts using browser developer tools before restoring it.");
+
+  try {
+    accounts = JSON.parse(raw);
+  } catch {
+    // Keep the original account data available for recovery.
   }
+
+  if (
+    !Array.isArray(accounts) ||
+    !accounts.every(
+      (account) =>
+        account &&
+        typeof account.id === "string" &&
+        typeof account.email === "string" &&
+        typeof account.salt === "string" &&
+        typeof account.passwordHash === "string"
+    )
+  ) {
+    throw new Error(
+      "Account storage is unreadable. Do not clear browser data; back up spendwise_accounts using browser developer tools before restoring it."
+    );
+  }
+
   return accounts;
 };
 
 export const getCurrentUser = () => {
   const id = sessionStorage.getItem(SESSION_KEY);
-
   const account = getAccounts().find((user) => user.id === id);
 
   if (!account) return null;
 
   const { passwordHash, salt, ...user } = account;
-
   return user;
 };
 
-export const isAuthenticated = () => {
-  return Boolean(getCurrentUser());
-};
-
-// Password hashing using Web Crypto API
+export const isAuthenticated = () => Boolean(getCurrentUser());
 
 const hashPassword = async (password, salt) => {
   const encoder = new TextEncoder();
@@ -90,21 +165,19 @@ const hashPassword = async (password, salt) => {
     .join("");
 };
 
-// Serialize every account-list mutation across tabs. Fail closed when unsupported.
 const withAccountLock = (callback) => {
   if (!navigator.locks?.request) {
-    throw new Error("Account changes require a browser with Web Locks support and HTTPS.");
+    throw new Error(
+      "Account changes require a browser with Web Locks support and HTTPS."
+    );
   }
+
   return navigator.locks.request("spendwise_accounts", callback);
 };
 
-// Register account
-
 export const registerUser = async (form) => {
   const email = form.email.trim().toLowerCase();
-
   const salt = crypto.randomUUID();
-
   const passwordHash = await hashPassword(form.password, salt);
 
   const user = {
@@ -119,16 +192,18 @@ export const registerUser = async (form) => {
 
   await withAccountLock(() => {
     const accounts = getAccounts();
-    if (accounts.some((account) => account.email.trim().toLowerCase() === email)) {
+
+    if (
+      accounts.some((account) => account.email.trim().toLowerCase() === email)
+    ) {
       throw new Error("An account already exists with this email.");
     }
+
     localStorage.setItem(ACCOUNT_KEY, JSON.stringify([...accounts, user]));
   });
 
   return true;
 };
-
-// Login account
 
 export const loginUser = async (email, password) => {
   const account = getAccounts().find(
@@ -139,55 +214,46 @@ export const loginUser = async (email, password) => {
     throw new Error("Invalid email or password.");
   }
 
-  const passwordHash = await hashPassword(
-    password,
-    account.salt
-  );
+  const passwordHash = await hashPassword(password, account.salt);
 
   if (passwordHash !== account.passwordHash) {
     throw new Error("Invalid email or password.");
   }
 
   sessionStorage.setItem(SESSION_KEY, account.id);
-
-  sessionStorage.setItem(
-    "spendwise_login_time",
-    new Date().toISOString()
-  );
+  sessionStorage.setItem("spendwise_login_time", new Date().toISOString());
 
   return true;
 };
-
-// Logout
 
 export const logoutUser = () => {
   sessionStorage.removeItem(SESSION_KEY);
   sessionStorage.removeItem("spendwise_login_time");
 };
 
-// Update account information
+export const updateUser = async (details) =>
+  withAccountLock(() => {
+    const currentUser = getCurrentUser();
 
-export const updateUser = async (details) => withAccountLock(() => {
-  const currentUser = getCurrentUser();
-  if (!currentUser) throw new Error("Please login again.");
-  const accounts = getAccounts();
-  const updated = accounts.map((user) => user.id === currentUser.id
-    ? { ...user, name: details.name.trim(), phone: details.phone } : user);
-  localStorage.setItem(ACCOUNT_KEY, JSON.stringify(updated));
-  return getCurrentUser();
-});
+    if (!currentUser) {
+      throw new Error("Please login again.");
+    }
 
-// User-specific storage key
+    const accounts = getAccounts();
+    const updated = accounts.map((user) =>
+      user.id === currentUser.id
+        ? { ...user, name: details.name.trim(), phone: details.phone }
+        : user
+    );
+
+    localStorage.setItem(ACCOUNT_KEY, JSON.stringify(updated));
+    return getCurrentUser();
+  });
 
 const getStorageKey = (key) => {
   const user = getCurrentUser();
-
-  return user
-    ? `spendwise_${user.id}_${key}`
-    : null;
+  return user ? `spendwise_${user.id}_${key}` : null;
 };
-
-// Retrieve financial data
 
 export const getData = (key, fallback = []) => {
   const storageKey = getStorageKey(key);
@@ -197,8 +263,6 @@ export const getData = (key, fallback = []) => {
   return readStorage(storageKey, fallback, key);
 };
 
-// Save financial data
-
 export const saveData = (key, data) => {
   const storageKey = getStorageKey(key);
 
@@ -206,15 +270,25 @@ export const saveData = (key, data) => {
     throw new Error("Please login first.");
   }
 
-  // Refuse to overwrite damaged stored data, even when a component holds stale state.
+  // Refuse to overwrite damaged stored data.
   readStorage(storageKey, key === "preferences" ? {} : [], key);
+
   const encoded = JSON.stringify(data);
-  const valid = key === "preferences" ? isObject(data) && (data.notifications === undefined || typeof data.notifications === "boolean") : validRecord[key] && Array.isArray(data) && data.every(validRecord[key]);
-  if (!valid) throw new Error(`Invalid ${key} data; nothing was saved.`);
+  const valid =
+    key === "preferences"
+      ? isObject(data) &&
+        (data.notifications === undefined ||
+          typeof data.notifications === "boolean")
+      : validRecord[key] &&
+        Array.isArray(data) &&
+        data.every(validRecord[key]);
+
+  if (!valid) {
+    throw new Error(`Invalid ${key} data; nothing was saved.`);
+  }
+
   localStorage.setItem(storageKey, encoded);
 };
-
-// Remove financial data
 
 export const removeData = (key) => {
   const storageKey = getStorageKey(key);
@@ -225,8 +299,6 @@ export const removeData = (key) => {
   }
 };
 
-// Delete account
-
 export const deleteUser = async (password) => {
   const currentUser = getCurrentUser();
 
@@ -235,15 +307,8 @@ export const deleteUser = async (password) => {
   }
 
   const accounts = getAccounts();
-
-  const account = accounts.find(
-    (user) => user.id === currentUser.id
-  );
-
-  const passwordHash = await hashPassword(
-    password,
-    account.salt
-  );
+  const account = accounts.find((user) => user.id === currentUser.id);
+  const passwordHash = await hashPassword(password, account.salt);
 
   if (passwordHash !== account.passwordHash) {
     throw new Error("Incorrect password.");
@@ -252,48 +317,47 @@ export const deleteUser = async (password) => {
   await withAccountLock(() => {
     const latest = getAccounts();
     const stillPresent = latest.find((user) => user.id === currentUser.id);
-    if (!stillPresent || stillPresent.passwordHash !== account.passwordHash || stillPresent.salt !== account.salt) {
+
+    if (
+      !stillPresent ||
+      stillPresent.passwordHash !== account.passwordHash ||
+      stillPresent.salt !== account.salt
+    ) {
       throw new Error("Account changed. Please try again.");
     }
-    localStorage.setItem(ACCOUNT_KEY, JSON.stringify(latest.filter((user) => user.id !== currentUser.id)));
+
+    localStorage.setItem(
+      ACCOUNT_KEY,
+      JSON.stringify(latest.filter((user) => user.id !== currentUser.id))
+    );
+
     const prefix = `spendwise_${currentUser.id}_`;
-    Object.keys(localStorage).filter((key) => key.startsWith(prefix)).forEach((key) => localStorage.removeItem(key));
+    Object.keys(localStorage)
+      .filter((key) => key.startsWith(prefix))
+      .forEach((key) => localStorage.removeItem(key));
   });
 
   logoutUser();
 };
 
-// Currency formatting
-const moneyFormatter = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" });
+const moneyFormatter = new Intl.NumberFormat("en-IN", {
+  style: "currency",
+  currency: "INR",
+});
 
-export const formatMoney = (amount) => {
-  return moneyFormatter.format(Number(amount || 0));
-};
+export const formatMoney = (amount) =>
+  moneyFormatter.format(Number(amount || 0));
 
-// Transactions
+export const getTransactions = () => getData("transactions");
 
-export const getTransactions = () => {
-  return getData("transactions");
-};
-
-// Financial summary
-
-export const getSummary = (
-  transactions = getTransactions()
-) => {
+export const getSummary = (transactions = getTransactions()) => {
   const income = transactions
     .filter((item) => item.type === "income")
-    .reduce(
-      (total, item) => total + Number(item.amount),
-      0
-    );
+    .reduce((total, item) => total + Number(item.amount), 0);
 
   const expenses = transactions
     .filter((item) => item.type === "expense")
-    .reduce(
-      (total, item) => total + Number(item.amount),
-      0
-    );
+    .reduce((total, item) => total + Number(item.amount), 0);
 
   return {
     income,

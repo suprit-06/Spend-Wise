@@ -116,6 +116,8 @@ const Goals = () => {
 
                 <button
                   className="sw-icon-button"
+                  type="button"
+                  aria-label={`Delete goal: ${goal.name}`}
                   onClick={() => deleteGoal(goal.id)}
                 >
                   <Trash2 size={17} />
@@ -152,6 +154,8 @@ const Goals = () => {
 
                 <button
                   className="sw-primary"
+                  type="button"
+                  aria-label={`Add savings to ${goal.name}`}
                   onClick={() => addSavings(goal.id)}
                 >
                   <Plus size={17} />

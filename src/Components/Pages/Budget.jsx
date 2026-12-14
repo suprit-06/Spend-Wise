@@ -6,7 +6,7 @@ import {
   saveData,
   getTransactions,
   formatMoney,
-  categories,
+  getCategoryOptions,
 } from "../../finance";
 
 import "./Home.css";
@@ -16,6 +16,7 @@ const Budget = () => {
   const [category, setCategory] = useState("Food");
   const [limit, setLimit] = useState("");
 
+  const categoryOptions = getCategoryOptions();
   const transactions = getTransactions();
   const currentMonth = new Date().toLocaleDateString("en-CA").slice(0, 7);
 
@@ -59,10 +60,11 @@ const Budget = () => {
 
         <form className="sw-inline-form" onSubmit={addBudget}>
           <select
+            aria-label="Budget category"
             value={category}
             onChange={(e) => setCategory(e.target.value)}
           >
-            {categories.map((item) => (
+            {categoryOptions.map((item) => (
               <option key={item}>{item}</option>
             ))}
           </select>

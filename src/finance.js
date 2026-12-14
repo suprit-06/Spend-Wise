@@ -378,3 +378,8 @@ export const categories = [
   "Freelance",
   "Other",
 ];
+
+export const getCustomCategories = () => getData("transactionCategories");
+
+export const getCategoryOptions = (customCategories = getCustomCategories()) =>
+  [...new Set([...categories, ...customCategories])];

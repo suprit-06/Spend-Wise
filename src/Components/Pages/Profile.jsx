@@ -21,8 +21,8 @@ import {
   getTransactions,
   getSummary,
   getData,
-  formatMoney,
 } from "../../finance";
+import BalanceAmount from "./BalanceAmount";
 import Setting from "./Setting";
 import "./Home.css";
 
@@ -163,7 +163,7 @@ const Profile = () => {
                 <Wallet size={22} />
               </div>
               <p>Available balance</p>
-              <h2>{formatMoney(balance)}</h2>
+              <BalanceAmount amount={balance} />
             </article>
 
             <article className="sw-card profile-stat">

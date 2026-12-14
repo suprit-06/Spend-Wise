@@ -27,9 +27,8 @@ const Home = () => {
   const transactions = getTransactions();
 
   const { income, expenses, balance } = getSummary(transactions);
+  const today = new Date();
   const months = Array.from({ length: 6 }, (_, index) => {
-
-    const today = new Date();
 
     const date = new Date(
       today.getFullYear(),
@@ -66,6 +65,8 @@ const Home = () => {
     };
 
   });
+
+  const periodExpenses = months.reduce((total, month) => total + month.amount, 0);
 
   const maxExpense = Math.max(
     ...months.map((month) => month.amount),
@@ -133,7 +134,7 @@ const expensePercentage =
 
             <button
               className="add-transaction"
-              onClick={() => navigate("/transactions")}
+              onClick={() => navigate("/transactions", { state: { openAddTransaction: true } })}
             >
               <Plus size={17} />
               Add transaction
@@ -161,8 +162,7 @@ const expensePercentage =
 
             <div className="expense-summary">
               <span>Total expenses</span>
-              <h2>{formatMoney(expenses)}</h2>
-              <span>All time</span>
+              <h2>{formatMoney(periodExpenses)}</h2>
             </div>
 
             <div className="spending-chart">

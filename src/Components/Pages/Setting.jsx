@@ -2,6 +2,9 @@ import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   Bell,
+  LogOut,
+  Moon,
+  Sun,
   Wallet,
   ShieldCheck,
   Download,
@@ -16,12 +19,41 @@ import {
   removeData,
   getCurrentUser,
   deleteUser,
+  logoutUser,
 } from "../../finance";
 import { confirmAction } from "./confirmAction.js";
+import { getTheme, saveTheme } from "../../theme";
 import "./Home.css";
 
 const Setting = () => {
   const navigate = useNavigate();
+  const [theme, setTheme] = useState(getTheme);
+  const [themeError, setThemeError] = useState("");
+
+  const changeTheme = (event) => {
+    const nextTheme = event.target.value;
+
+    try {
+      saveTheme(nextTheme);
+      setTheme(nextTheme);
+      setThemeError("");
+    } catch {
+      setThemeError("Couldn’t save the appearance preference.");
+    }
+  };
+
+  const handleSignOut = async () => {
+    const confirmed = await confirmAction({
+      title: "Sign out?",
+      message: "You can sign back in whenever you’re ready.",
+      confirmLabel: "Sign out",
+    });
+
+    if (!confirmed) return;
+
+    logoutUser();
+    navigate("/login", { replace: true });
+  };
 
   const [preferences, setPreferences] = useState(() =>
     getData("preferences", { notifications: false })
@@ -101,6 +133,21 @@ const Setting = () => {
         <h3>Preferences</h3>
 
         <div className="sw-setting-row">
+          <div className="sw-icon" aria-hidden="true">
+            {theme === "dark" ? <Moon size={21} /> : <Sun size={21} />}
+          </div>
+          <div className="sw-setting-text">
+            <h4><label htmlFor="settings-theme">Appearance</label></h4>
+          </div>
+          <select id="settings-theme" value={theme} onChange={changeTheme}>
+            <option value="light">Light</option>
+            <option value="dark">Dark</option>
+          </select>
+        </div>
+
+        {themeError && <p className="auth-error" role="alert">{themeError}</p>}
+
+        <div className="sw-setting-row">
           <div className="sw-icon">
             <Bell size={21} />
           </div>
@@ -172,6 +219,23 @@ const Setting = () => {
         </div>
 
         {message && <div className="auth-success">{message}</div>}
+      </section>
+
+      <section className="sw-card">
+        <h3>Sign out</h3>
+        <div className="sw-setting-row">
+          <div className="sw-icon" aria-hidden="true"><LogOut size={21} /></div>
+          <div className="sw-setting-text">
+            <p>Sign out of SpendWise on this device.</p>
+          </div>
+          <button
+            type="button"
+            className="sw-secondary"
+            onClick={handleSignOut}
+          >
+            Sign out
+          </button>
+        </div>
       </section>
 
       <section className="sw-card profile-danger-zone">

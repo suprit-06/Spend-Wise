@@ -1,11 +1,10 @@
-import React, { useState, useEffect } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import React, { useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import {
   UserRound,
   Mail,
   Phone,
   Settings,
-  LogOut,
   ShieldCheck,
   Wallet,
   List,
@@ -14,22 +13,33 @@ import {
   LayoutGrid,
   CalendarDays,
   Clock,
+  Monitor,
 } from "lucide-react";
 import {
   getCurrentUser,
   updateUser,
-  logoutUser,
   getTransactions,
   getSummary,
   getData,
   formatMoney,
 } from "../../finance";
 import Setting from "./Setting";
-import { confirmAction } from "./confirmAction.js";
 import "./Home.css";
 
+function getDeviceLabel() {
+  const agent = navigator.userAgent;
+  const platform = navigator.userAgentData?.platform;
+  if (/iPad/.test(agent) || (/Macintosh/.test(agent) && navigator.maxTouchPoints > 1)) return "iPad";
+  if (/iPhone/.test(agent)) return "iPhone";
+  if (/Android/.test(agent)) return /Mobile/.test(agent) ? "Android phone" : "Android tablet";
+  if (/CrOS/.test(agent)) return "Chromebook";
+  if (/Windows/.test(agent)) return "Windows device";
+  if (/Macintosh/.test(agent)) return "Mac";
+  if (/Linux/.test(agent)) return "Linux device";
+  return platform || "Unknown device";
+}
+
 const Profile = () => {
-  const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const activeTab = searchParams.get("tab") || "overview";
 
@@ -41,35 +51,15 @@ const Profile = () => {
 
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
-  const [sessionTime, setSessionTime] = useState("00:00:00");
+  const loginTime = sessionStorage.getItem("spendwise_login_time");
+  const loginDate = loginTime ? new Date(loginTime) : null;
+  const loginLabel = loginDate && Number.isFinite(loginDate.getTime())
+    ? loginDate.toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })
+    : "Unavailable";
 
   const transactions = getTransactions();
   const { balance } = getSummary(transactions);
   const goals = getData("goals");
-
-  useEffect(() => {
-    const loginTime = sessionStorage.getItem("spendwise_login_time");
-
-    const updateTimer = () => {
-      const seconds = loginTime
-        ? Math.max(
-            0,
-            Math.floor((Date.now() - new Date(loginTime).getTime()) / 1000)
-          )
-        : 0;
-
-      const hours = String(Math.floor(seconds / 3600)).padStart(2, "0");
-      const minutes = String(Math.floor((seconds % 3600) / 60)).padStart(2, "0");
-      const remainingSeconds = String(seconds % 60).padStart(2, "0");
-
-      setSessionTime(`${hours}:${minutes}:${remainingSeconds}`);
-    };
-
-    updateTimer();
-    const timer = setInterval(updateTimer, 1000);
-
-    return () => clearInterval(timer);
-  }, []);
 
   const handleUpdate = (e) => {
     e.preventDefault();
@@ -93,19 +83,6 @@ const Profile = () => {
     } catch (err) {
       setError(err.message);
     }
-  };
-
-  const handleLogout = async () => {
-    const confirmed = await confirmAction({
-      title: "Sign out?",
-      message: "You'll need to sign in again to access your dashboard.",
-      confirmLabel: "Sign out",
-    });
-
-    if (!confirmed) return;
-
-    logoutUser();
-    navigate("/login", { replace: true });
   };
 
   if (!user) return null;
@@ -136,11 +113,6 @@ const Profile = () => {
           <h1>My profile<span>.</span></h1>
           <p>Manage your account and make SpendWise yours.</p>
         </div>
-
-        <button className="sw-secondary" onClick={handleLogout}>
-          <LogOut size={17} />
-          Sign out
-        </button>
       </header>
 
       <section className="profile-banner">
@@ -240,13 +212,24 @@ const Profile = () => {
               </div>
             </section>
 
-            <section className="sw-card sw-sage">
-              <div className="sw-icon">
-                <Clock size={22} />
+            <section className="sw-card sw-sage" aria-labelledby="profile-activity">
+              <h3 id="profile-activity">Activity</h3>
+
+              <div className="profile-detail-row">
+                <Clock size={19} aria-hidden="true" />
+                <div>
+                  <small>Login time</small>
+                  <p>{loginLabel}</p>
+                </div>
               </div>
-              <h3>Current session</h3>
-              <h2 className="profile-session-time">{sessionTime}</h2>
-              <p>Time spent in your current SpendWise session.</p>
+
+              <div className="profile-detail-row">
+                <Monitor size={19} aria-hidden="true" />
+                <div>
+                  <small>Device</small>
+                  <p>{getDeviceLabel()}</p>
+                </div>
+              </div>
             </section>
           </div>
         </div>

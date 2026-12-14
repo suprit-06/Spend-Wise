@@ -1,0 +1,164 @@
+#settings-theme {
+  min-height: 40px;
+  padding: 8px 12px;
+  border: 1px solid #d7dfd5;
+  border-radius: 12px;
+  background: #ffffff;
+  color: #29362f;
+}
+
+html[data-theme="dark"] {
+  color-scheme: dark;
+  --sw-dark-bg: #171e19;
+  --sw-dark-panel: #222c25;
+  --sw-dark-raised: #2d3930;
+  --sw-dark-border: #46574a;
+  --sw-dark-text: #eef4ed;
+  --sw-dark-muted: #b9c9bb;
+  --sw-dark-accent: #b8d8bb;
+  --sw-dark-danger: #f2bcb3;
+}
+
+[data-theme="dark"] :is(body, .home-page, .auth-layout, .sw-auth-page) {
+  background: var(--sw-dark-bg);
+  color: var(--sw-dark-text);
+}
+
+[data-theme="dark"] :is(
+  .dashboard, .dashboard-card:not(.balance-card), .sw-card:not(.sw-dark),
+  .sw-modal, .sw-auth-card, .quick-navigation
+) {
+  background: var(--sw-dark-panel);
+  color: var(--sw-dark-text);
+  border-color: var(--sw-dark-border);
+}
+
+[data-theme="dark"] :is(
+  .profile-tabs, .profile-tab.active, .profile-tab:hover, .sw-icon,
+  .currency-label, .empty-icon, .sw-message-bubble, .chart-bar-container,
+  .category-track, .sw-progress, .progress-track, .sw-search, .auth-input,
+  .sw-table thead, .sw-secondary:hover, .sw-icon-button:hover,
+  .circle-button:hover
+) {
+  background: var(--sw-dark-raised);
+  color: var(--sw-dark-text);
+  border-color: var(--sw-dark-border);
+}
+
+[data-theme="dark"] :is(
+  .sw-form, .sw-inline-form, .sw-toolbar, .sw-chat-input
+) :is(input, select),
+[data-theme="dark"] #settings-theme {
+  background: var(--sw-dark-bg);
+  border-color: var(--sw-dark-border);
+  color: var(--sw-dark-text);
+}
+
+[data-theme="dark"] .auth-input input {
+  color: var(--sw-dark-text);
+}
+
+[data-theme="dark"] :is(
+  .sw-header, .dashboard-header, .sw-card, .sw-modal, .auth-form-container
+) :is(h1, h2, h3, h4),
+[data-theme="dark"] :is(.category-details strong, .recent-info strong, .sw-table td, .text-button) {
+  color: var(--sw-dark-text);
+}
+
+[data-theme="dark"] :is(
+  .sw-header p, .dashboard-header p, .sw-card p, .sw-modal p,
+  .profile-detail-row small, .profile-footer, .dashboard-footer,
+  .sw-table th, .profile-tab:not(.active), .sw-form label,
+  .auth-form-container p, .modern-auth-form label, .auth-bottom-text,
+  .auth-copyright, .auth-country-code, .text-button, .sw-icon-button,
+  .sw-secondary, .chart-column, .period-badge, .recent-info span
+),
+[data-theme="dark"] :is(.sw-page, .dashboard, .auth-form-container) .eyebrow {
+  color: var(--sw-dark-muted);
+}
+
+[data-theme="dark"] .balance-card .eyebrow {
+  color: var(--sw-dark-muted);
+}
+
+[data-theme="dark"] :is(
+  .sw-table th, .sw-table td, .profile-detail-row, .sw-setting-row,
+  .recent-item, .auth-divider, .chart-footer, .balance-footer, .sw-secondary
+) {
+  border-color: var(--sw-dark-border);
+}
+
+[data-theme="dark"] :is(.sw-primary, .auth-submit, .add-transaction) {
+  background: var(--sw-dark-accent);
+  border-color: var(--sw-dark-accent);
+  color: var(--sw-dark-bg);
+}
+
+[data-theme="dark"] :is(.sw-primary, .auth-submit, .add-transaction):hover {
+  background: #d0e7d0;
+}
+
+[data-theme="dark"] :is(.sw-danger, .auth-error, .recent-icon.expense) {
+  background: #482e2b;
+  border-color: #704943;
+  color: var(--sw-dark-danger);
+}
+
+[data-theme="dark"] .sw-danger:hover {
+  background: #5c3935;
+}
+
+[data-theme="dark"] :is(.sw-income, .recent-amount.income, .auth-bottom-text a) {
+  color: var(--sw-dark-accent);
+}
+
+[data-theme="dark"] :is(.sw-expense, .recent-amount.expense) {
+  color: var(--sw-dark-danger);
+}
+
+[data-theme="dark"] :is(.auth-success, .recent-icon.income) {
+  background: #283d30;
+  color: var(--sw-dark-accent);
+}
+
+[data-theme="dark"] ::placeholder {
+  color: var(--sw-dark-muted);
+}
+
+[data-theme="dark"] ::-webkit-scrollbar-track {
+  background: var(--sw-dark-bg);
+}
+
+[data-theme="dark"] .spendwise-confirm {
+  background: var(--sw-dark-panel);
+  border-color: var(--sw-dark-border);
+}
+
+[data-theme="dark"] .spendwise-confirm h2 {
+  color: var(--sw-dark-text);
+}
+
+[data-theme="dark"] .spendwise-confirm :is(p, button:not([data-variant])) {
+  color: var(--sw-dark-muted);
+}
+
+[data-theme="dark"] .spendwise-confirm button:not([data-variant]) {
+  border-color: var(--sw-dark-border);
+}
+
+[data-theme="dark"] .spendwise-confirm button:not([data-variant]):hover {
+  background: var(--sw-dark-raised);
+}
+
+[data-theme="dark"] .spendwise-confirm button[data-variant="primary"] {
+  background: var(--sw-dark-accent);
+  color: var(--sw-dark-bg);
+}
+
+[data-theme="dark"] .spendwise-confirm button[data-variant="primary"]:hover {
+  background: #d0e7d0;
+}
+
+[data-theme="dark"] .spendwise-confirm button:focus-visible {
+  outline-color: var(--sw-dark-accent);
+}

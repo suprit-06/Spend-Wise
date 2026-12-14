@@ -4,6 +4,10 @@ import { BrowserRouter } from "react-router-dom";
 
 import App from "./App.jsx";
 import "./index.css";
+import "./theme.css";
+import { applyTheme, getTheme } from "./theme";
+
+applyTheme(getTheme());
 
 ReactDOM.createRoot(
   document.getElementById("root")

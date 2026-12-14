@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import {
   ArrowDownLeft,
@@ -17,6 +17,7 @@ import {
   getTransactions,
   saveData,
 } from "../../finance";
+import FormDialog from "./FormDialog";
 import { confirmAction } from "./confirmAction.js";
 import "./Home.css";
 
@@ -48,16 +49,20 @@ function canEdit(transaction, now) {
 }
 
 function newestFirst(a, b) {
+  const byDate = b.date.localeCompare(a.date);
+  if (byDate) return byDate;
+
   const aTime = getCreatedTime(a);
   const bTime = getCreatedTime(b);
 
-  // Older records keep their original list order.
+  // Equal creation times retain the original list order.
   return (Number.isFinite(bTime) ? bTime : 0)
     - (Number.isFinite(aTime) ? aTime : 0);
 }
 const Transaction = () => {
   const location = useLocation();
   const navigate = useNavigate();
+  const addButtonRef = useRef(null);
   const [transactions, setTransactions] = useState(getTransactions);
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState("all");
@@ -272,7 +277,7 @@ const addCustomCategory = () => {
           <p>Understand where your money comes and goes.</p>
         </div>
 
-        <button type="button" className="sw-primary" onClick={openAddForm}>
+        <button ref={addButtonRef} type="button" className="sw-primary" onClick={openAddForm}>
           <Plus size={18} aria-hidden="true" /> Add transaction
         </button>
       </header>
@@ -419,142 +424,136 @@ const addCustomCategory = () => {
       </section>
 
       {showForm && (
-        <div className="sw-overlay">
-          <div
-            className="sw-modal"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="transaction-form-title"
-            onKeyDown={(event) => {
-              if (event.key === "Escape") closeForm();
-            }}
-          >
-            <div className="sw-toolbar">
-              <h2 id="transaction-form-title">
-                {editingId === null ? "Add transaction" : "Edit transaction"}
-              </h2>
+        <FormDialog
+          titleId="transaction-form-title"
+          fallbackFocusRef={addButtonRef}
+          onCancel={closeForm}
+        >
+          <div className="sw-toolbar">
+            <h2 id="transaction-form-title">
+              {editingId === null ? "Add transaction" : "Edit transaction"}
+            </h2>
+
+            <button
+              type="button"
+              className="sw-icon-button"
+              onClick={closeForm}
+              aria-label="Close transaction form"
+            >
+              <X size={20} aria-hidden="true" />
+            </button>
+          </div>
+
+          <form className="sw-form" onSubmit={saveTransaction}>
+            <label htmlFor="transaction-title">Transaction name</label>
+            <input
+              id="transaction-title"
+              name="title"
+              placeholder="e.g. Monthly salary"
+              value={form.title}
+              onChange={handleChange}
+              data-initial-focus
+              required
+            />
+
+            <label htmlFor="transaction-amount">Amount</label>
+            <input
+              id="transaction-amount"
+              type="number"
+              name="amount"
+              min="0.01"
+              step="0.01"
+              value={form.amount}
+              onChange={handleChange}
+              required
+            />
+
+            <label htmlFor="transaction-type">Transaction type</label>
+            <select
+              id="transaction-type"
+              name="type"
+              value={form.type}
+              onChange={handleChange}
+            >
+              <option value="expense">Expense</option>
+              <option value="income">Income</option>
+            </select>
+
+            <label htmlFor="transaction-category">Category</label>
+            <select
+              id="transaction-category"
+              name="category"
+              value={form.category}
+              onChange={handleChange}
+            >
+              {categoryOptions.map((category) => (
+                <option key={category} value={category}>
+                  {category}
+                </option>
+              ))}
+            </select>
+
+            <label htmlFor="custom-transaction-category">Custom category</label>
+            <div className="sw-inline-form">
+              <input
+                id="custom-transaction-category"
+                type="text"
+                placeholder="e.g. Rent"
+                maxLength={40}
+                value={categoryName}
+                onChange={(event) => {
+                  setCategoryName(event.target.value);
+                  setCategoryError("");
+                }}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter" && !event.nativeEvent.isComposing) {
+                    event.preventDefault();
+                    addCustomCategory();
+                  }
+                }}
+              />
 
               <button
                 type="button"
-                className="sw-icon-button"
-                onClick={closeForm}
-                aria-label="Close transaction form"
+                className="sw-secondary"
+                onClick={addCustomCategory}
               >
-                <X size={20} aria-hidden="true" />
+                Add category
               </button>
             </div>
 
-            <form className="sw-form" onSubmit={saveTransaction}>
-              <label htmlFor="transaction-title">Transaction name</label>
-              <input
-                id="transaction-title"
-                name="title"
-                placeholder="e.g. Monthly salary"
-                value={form.title}
-                onChange={handleChange}
-                autoFocus
-                required
-              />
+            {categoryError && (
+              <p className="auth-error" role="alert">{categoryError}</p>
+            )}
 
-              <label htmlFor="transaction-amount">Amount</label>
-              <input
-                id="transaction-amount"
-                type="number"
-                name="amount"
-                min="0.01"
-                step="0.01"
-                value={form.amount}
-                onChange={handleChange}
-                required
-              />
+            <label htmlFor="transaction-date">Date</label>
+            <input
+              id="transaction-date"
+              type="date"
+              name="date"
+              value={form.date}
+              onChange={handleChange}
+              required
+            />
 
-              <label htmlFor="transaction-type">Transaction type</label>
-              <select
-                id="transaction-type"
-                name="type"
-                value={form.type}
-                onChange={handleChange}
-              >
-                <option value="expense">Expense</option>
-                <option value="income">Income</option>
-              </select>
+            {(error || editExpired) && (
+              <p className="auth-error" role="alert">
+                {error ||
+                  (editingTransaction
+                    ? "The 30-minute edit window has ended."
+                    : "This transaction no longer exists.")}
+              </p>
+            )}
 
-              <label htmlFor="transaction-category">Category</label>
-              <select
-                id="transaction-category"
-                name="category"
-                value={form.category}
-                onChange={handleChange}
-              >
-                {categoryOptions.map((category) => (
-                  <option key={category} value={category}>
-                    {category}
-                  </option>
-                ))}
-              </select>
-
-              <label htmlFor="custom-transaction-category">Custom category</label>
-              <div className="sw-inline-form">
-                <input
-                  id="custom-transaction-category"
-                  type="text"
-                  placeholder="e.g. Rent"
-                  maxLength={40}
-                  value={categoryName}
-                  onChange={(event) => {
-                    setCategoryName(event.target.value);
-                    setCategoryError("");
-                  }}
-                  onKeyDown={(event) => {
-                    if (event.key === "Enter" && !event.nativeEvent.isComposing) {
-                      event.preventDefault();
-                      addCustomCategory();
-                    }
-                  }}
-                />
-
-                <button
-                  type="button"
-                  className="sw-secondary"
-                  onClick={addCustomCategory}
-                >
-                  Add category
-                </button>
-              </div>
-
-              {categoryError && (
-                <p className="auth-error" role="alert">{categoryError}</p>
-              )}
-
-              <label htmlFor="transaction-date">Date</label>
-              <input
-                id="transaction-date"
-                type="date"
-                name="date"
-                value={form.date}
-                onChange={handleChange}
-                required
-              />
-
-              {(error || editExpired) && (
-                <p className="auth-error" role="alert">
-                  {error ||
-                    (editingTransaction
-                      ? "The 30-minute edit window has ended."
-                      : "This transaction no longer exists.")}
-                </p>
-              )}
-
-              <button
-                className="sw-primary"
-                type="submit"
-                disabled={editExpired}
-              >
-                {editingId === null ? "Save transaction" : "Save changes"}
-              </button>
-            </form>
-          </div>
-        </div>
+            <button
+              className="sw-primary"
+              type="submit"
+              disabled={editExpired}
+            >
+              {editingId === null ? "Save transaction" : "Save changes"}
+            </button>
+          </form>
+        </FormDialog>
       )}
     </main>
   );

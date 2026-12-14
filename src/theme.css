@@ -7,6 +7,15 @@
   color: #29362f;
 }
 
+dialog:is(.sw-modal, .spendwise-confirm)::backdrop {
+  background: #202b2555;
+  backdrop-filter: blur(7px);
+}
+
+[data-theme="dark"] dialog:is(.sw-modal, .spendwise-confirm)::backdrop {
+  background: rgb(10 17 12 / 65%);
+}
+
 html[data-theme="dark"] {
   color-scheme: dark;
   --sw-dark-bg: #171e19;
@@ -138,15 +147,15 @@ html[data-theme="dark"] {
   color: var(--sw-dark-text);
 }
 
-[data-theme="dark"] .spendwise-confirm :is(p, button:not([data-variant])) {
+[data-theme="dark"] .spendwise-confirm :is(p, button[value="cancel"]) {
   color: var(--sw-dark-muted);
 }
 
-[data-theme="dark"] .spendwise-confirm button:not([data-variant]) {
+[data-theme="dark"] .spendwise-confirm button[value="cancel"] {
   border-color: var(--sw-dark-border);
 }
 
-[data-theme="dark"] .spendwise-confirm button:not([data-variant]):hover {
+[data-theme="dark"] .spendwise-confirm button[value="cancel"]:hover {
   background: var(--sw-dark-raised);
 }
 
@@ -161,4 +170,124 @@ html[data-theme="dark"] {
 
 [data-theme="dark"] .spendwise-confirm button:focus-visible {
   outline-color: var(--sw-dark-accent);
+}
+
+[data-theme="dark"] .spendwise-confirm button[data-variant="danger"] {
+  background: #482e2b;
+  border-color: #704943;
+  color: var(--sw-dark-danger);
+}
+
+[data-theme="dark"] .spendwise-confirm button[data-variant="danger"]:hover {
+  background: #5c3935;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  dialog.sw-modal {
+    animation: none;
+  }
+}
+
+/* Keep table text readable when a row is pointed at or has keyboard focus. */
+.sw-table tbody tr:focus-within {
+  background: #eef2eb;
+}
+
+[data-theme="dark"] .sw-table tbody tr:is(:hover, :focus-within) {
+  background: var(--sw-dark-raised);
+}
+
+:root {
+  --picker-surface: #fcfdfb;
+  --picker-text: #29362f;
+  --picker-border: #d7dfd5;
+  --picker-hover: #eef3ec;
+  --picker-selected: #dce8db;
+  --picker-focus: #52735b;
+  --picker-shadow: 0 12px 30px rgb(32 43 37 / 16%);
+}
+
+html[data-theme="dark"] {
+  --picker-surface: var(--sw-dark-panel);
+  --picker-text: var(--sw-dark-text);
+  --picker-border: var(--sw-dark-border);
+  --picker-hover: var(--sw-dark-raised);
+  --picker-selected: #3b5241;
+  --picker-focus: var(--sw-dark-accent);
+  --picker-shadow: 0 12px 30px rgb(0 0 0 / 35%);
+}
+
+.sw-page select:focus-visible {
+  outline: 2px solid var(--picker-focus);
+  outline-offset: 2px;
+}
+
+@supports (appearance: base-select) and selector(::picker(select)) {
+  .sw-page select,
+  .sw-page select::picker(select) {
+    appearance: base-select;
+  }
+
+  .sw-page select {
+    cursor: pointer;
+  }
+
+  .sw-page select::picker-icon {
+    color: var(--picker-focus);
+  }
+
+  .sw-page select:open::picker-icon {
+    rotate: 180deg;
+  }
+
+  .sw-page select::picker(select) {
+    box-sizing: border-box;
+    max-block-size: min(18rem, 45vh);
+    max-inline-size: calc(100vw - 24px);
+    margin-block: 6px;
+    padding: 5px;
+    overflow: auto;
+    border: 1px solid var(--picker-border);
+    border-radius: 14px;
+    background: var(--picker-surface);
+    color: var(--picker-text);
+    box-shadow: var(--picker-shadow);
+  }
+
+  .sw-page select option {
+    min-block-size: 42px;
+    padding: 9px 12px;
+    border-radius: 9px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .sw-page select option:checked {
+    background: var(--picker-selected);
+    font-weight: 600;
+  }
+
+  .sw-page select option:is(:hover, :focus) {
+    background: var(--picker-hover);
+    outline: 1px solid var(--picker-focus);
+    outline-offset: -1px;
+  }
+
+  .sw-page select option::checkmark {
+    order: 1;
+    margin-inline-start: auto;
+    padding-inline-start: 8px;
+    color: var(--picker-focus);
+  }
+}
+
+@media (forced-colors: active) {
+  .sw-page select:focus-visible {
+    outline-color: Highlight;
+  }
+
+  .sw-page select option:is(:checked, :hover, :focus) {
+    outline: 1px solid Highlight;
+    outline-offset: -1px;
+  }
 }

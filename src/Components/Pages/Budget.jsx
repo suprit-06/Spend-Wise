@@ -71,6 +71,7 @@ const Budget = () => {
 
           <input
             type="number"
+            aria-label="Budget limit"
             placeholder="Monthly limit ₹"
             min="1"
             value={limit}

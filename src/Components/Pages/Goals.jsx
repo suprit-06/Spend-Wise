@@ -87,6 +87,7 @@ const Goals = () => {
           <input
             type="number"
             min="1"
+            aria-label="Goal target amount"
             placeholder="Target amount ₹"
             value={target}
             onChange={(e) => setTarget(e.target.value)}
@@ -142,6 +143,7 @@ const Goals = () => {
                 <input
                   type="number"
                   min="1"
+                  aria-label={`Contribution amount for ${goal.name}`}
                   placeholder="Add savings ₹"
                   value={contributions[goal.id] || ""}
                   onChange={(e) =>

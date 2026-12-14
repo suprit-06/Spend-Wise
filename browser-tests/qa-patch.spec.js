@@ -173,3 +173,173 @@ test("Show more adds six rows at a time and an edit expires at 30 minutes", asyn
   await expect(page.getByRole("button", { name: "Save changes" })).toBeDisabled();
   await expect(page.getByRole("alert")).toContainText("30-minute edit window has ended");
 });
+
+test("Add and Edit trap keyboard focus and restore their openers", async ({ page }) => {
+  const recent = transaction("Keyboard sample", { createdAt: new Date(now).toISOString() });
+  await seed(page, { transactions: [recent] });
+  await page.goto("/transactions");
+  const add = page.getByRole("button", { name: "Add transaction", exact: true });
+  const edit = page.getByRole("button", { name: "Edit transaction: Keyboard sample" });
+  const title = page.getByRole("textbox", { name: "Transaction name" });
+  const close = page.getByRole("button", { name: "Close transaction form" });
+
+  for (const [opener, saveName] of [[add, "Save transaction"], [edit, "Save changes"]]) {
+    await opener.focus();
+    await page.keyboard.press("Enter");
+    await expect(title).toBeFocused();
+    await page.keyboard.press("Shift+Tab");
+    await expect(close).toBeFocused();
+    await page.keyboard.press("Shift+Tab");
+    await expect(page.getByRole("button", { name: saveName })).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(close).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(title).toBeFocused();
+    await page.keyboard.type(" cancelled");
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(opener).toBeFocused();
+  }
+  await expect(page.locator("tbody tr")).toHaveCount(1);
+  await expect(page.getByText("Keyboard sample", { exact: true })).toBeVisible();
+
+  for (const opener of [add, edit]) {
+    await opener.click();
+    await expect(title).toBeFocused();
+    await close.click();
+    await expect(opener).toBeFocused();
+  }
+
+  await page.goto("/home");
+  await page.getByRole("button", { name: "Add transaction", exact: true }).focus();
+  await page.keyboard.press("Enter");
+  await expect(title).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(add).toBeFocused();
+});
+
+test("filtering and Show more preserve date-first ordering and stable ties", async ({ page }) => {
+  const created = new Date(now).getTime();
+  const samples = [
+    transaction("QA December", { date: "2026-12-01", createdAt: new Date(created - 3000).toISOString() }),
+    transaction("QA June", { date: "2026-06-01", createdAt: new Date(created).toISOString() }),
+    transaction("QA July", { date: "2026-07-01", createdAt: new Date(created - 1000).toISOString() }),
+    transaction("QA Older November", { date: "2026-11-01", createdAt: new Date(created - 2000).toISOString() }),
+    transaction("QA Newer November", { date: "2026-11-01", createdAt: new Date(created - 1000).toISOString() }),
+    transaction("QA September A", { date: "2026-09-01" }),
+    transaction("QA September B", { date: "2026-09-01" }),
+    transaction("QA Income", { date: "2026-10-01", type: "income" }),
+  ];
+  await seed(page, { transactions: samples });
+  await page.goto("/transactions");
+  const names = page.locator("tbody tr td:first-child");
+  const first = ["QA December", "QA Newer November", "QA Older November", "QA Income", "QA September A", "QA September B"];
+  await expect(names).toHaveText(first);
+  await page.getByRole("button", { name: "Show more" }).click();
+  await expect(names).toHaveText([...first, "QA July", "QA June"]);
+  await page.getByRole("combobox", { name: "Filter by transaction type" }).selectOption("expense");
+  await expect(names).toHaveText(["QA December", "QA Newer November", "QA Older November", "QA September A", "QA September B", "QA July"]);
+  await page.getByRole("button", { name: "Show more" }).click();
+  await expect(names.last()).toHaveText("QA June");
+  await page.getByRole("textbox", { name: "Search transactions" }).fill("November");
+  await expect(names).toHaveText(["QA Newer November", "QA Older November"]);
+  const stored = await page.evaluate(() => JSON.parse(localStorage.getItem("spendwise_qa_transactions")));
+  expect(stored).toEqual(samples);
+});
+
+test("remaining amount inputs have distinct accessible names", async ({ page }) => {
+  await seed(page, { goals: [
+    { id: "one", name: "Emergency", target: 500, saved: 0 },
+    { id: "two", name: "Travel", target: 800, saved: 0 },
+  ] });
+  await page.goto("/budget");
+  await expect(page.getByRole("spinbutton", { name: "Budget limit" })).toBeVisible();
+  await page.goto("/goals");
+  await expect(page.getByRole("spinbutton", { name: "Goal target amount" })).toBeVisible();
+  for (const name of ["Emergency", "Travel"]) {
+    await expect(page.getByRole("spinbutton", { name: "Contribution amount for " + name })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Add savings to " + name })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Delete goal: " + name })).toBeVisible();
+  }
+});
+
+test("dark is the default and app dialogs follow an explicitly saved light theme", async ({ page }) => {
+  await seed(page, { goals: [{ id: "one", name: "Emergency", target: 500, saved: 0 }] });
+  const root = page.locator("html");
+  await expect(root).toHaveAttribute("data-theme", "dark");
+  await page.goto("/transactions");
+  await page.getByRole("button", { name: "Add transaction", exact: true }).click();
+  await expect(page.getByRole("dialog")).toHaveCSS("background-color", "rgb(34, 44, 37)");
+  await page.keyboard.press("Escape");
+
+  await page.goto("/goals");
+  await page.getByRole("button", { name: "Delete goal: Emergency" }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toHaveCSS("background-color", "rgb(34, 44, 37)");
+  await expect(dialog.getByRole("button", { name: "Delete goal", exact: true })).toHaveCSS("background-color", "rgb(72, 46, 43)");
+  await page.keyboard.press("Escape");
+
+  await page.goto("/profile?tab=settings");
+  await page.getByRole("button", { name: "Delete account", exact: true }).click();
+  await expect(dialog).toHaveCSS("background-color", "rgb(34, 44, 37)");
+  await page.keyboard.press("Escape");
+  await page.getByLabel("Appearance").selectOption("light");
+  await page.reload();
+  await expect(root).toHaveAttribute("data-theme", "light");
+  await page.getByRole("button", { name: "Sign out", exact: true }).click();
+  await expect(dialog).toHaveCSS("background-color", "rgb(252, 253, 251)");
+  await page.keyboard.press("Escape");
+  await page.goto("/transactions");
+  await page.getByRole("button", { name: "Add transaction", exact: true }).click();
+  await expect(dialog).toHaveCSS("background-color", "rgb(252, 253, 251)");
+});
+
+test("dark table rows keep readable colors on hover and keyboard focus", async ({ page }) => {
+  await seed(page, { transactions: [transaction("QA hovered row")] });
+  await page.goto("/transactions");
+  const row = page.getByRole("row", { name: /QA hovered row/ });
+  await row.hover();
+  await expect(row).toHaveCSS("background-color", "rgb(45, 57, 48)");
+  await expect(row.getByRole("cell", { name: "QA hovered row", exact: true })).toHaveCSS("color", "rgb(238, 244, 237)");
+  await page.getByRole("heading", { name: "Transactions." }).hover();
+  await row.getByRole("button", { name: "Delete transaction: QA hovered row" }).focus();
+  await expect(row).toHaveCSS("background-color", "rgb(45, 57, 48)");
+});
+
+test("all five dropdown pickers follow the theme and support keyboard selection", async ({ page }) => {
+  await seed(page);
+  await page.goto("/transactions");
+  const filter = page.getByRole("combobox", { name: "Filter by transaction type" });
+  await filter.focus();
+  await page.keyboard.press("Space");
+  await expect(filter).toHaveJSProperty("value", "all");
+  await expect.poll(() => filter.evaluate((element) => element.matches(":open"))).toBe(true);
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Enter");
+  await expect(filter).toHaveValue("income");
+
+  async function checkPicker(control, color) {
+    await control.click();
+    await expect.poll(() => control.evaluate((element) => element.matches(":open"))).toBe(true);
+    expect(await control.evaluate((element) =>
+      getComputedStyle(element, "::picker(select)").backgroundColor
+    )).toBe(color);
+    await page.keyboard.press("Escape");
+    await expect.poll(() => control.evaluate((element) => element.matches(":open"))).toBe(false);
+  }
+
+  const darkPanel = "rgb(34, 44, 37)";
+  await checkPicker(filter, darkPanel);
+  await page.getByRole("button", { name: "Add transaction", exact: true }).click();
+  await checkPicker(page.getByRole("combobox", { name: "Transaction type", exact: true }), darkPanel);
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await checkPicker(page.getByRole("combobox", { name: "Category", exact: true }), darkPanel);
+  await page.getByRole("button", { name: "Close transaction form" }).click();
+  await page.goto("/budget");
+  await checkPicker(page.getByRole("combobox", { name: "Budget category" }), darkPanel);
+  await page.goto("/profile?tab=settings");
+  const appearance = page.getByRole("combobox", { name: "Appearance" });
+  await checkPicker(appearance, darkPanel);
+  await appearance.selectOption("light");
+  await checkPicker(appearance, "rgb(252, 253, 251)");
+});

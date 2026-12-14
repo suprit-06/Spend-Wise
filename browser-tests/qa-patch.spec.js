@@ -293,3 +293,53 @@ test("dark is the default and app dialogs follow an explicitly saved light theme
   await page.getByRole("button", { name: "Add transaction", exact: true }).click();
   await expect(dialog).toHaveCSS("background-color", "rgb(252, 253, 251)");
 });
+
+test("dark table rows keep readable colors on hover and keyboard focus", async ({ page }) => {
+  await seed(page, { transactions: [transaction("QA hovered row")] });
+  await page.goto("/transactions");
+  const row = page.getByRole("row", { name: /QA hovered row/ });
+  await row.hover();
+  await expect(row).toHaveCSS("background-color", "rgb(45, 57, 48)");
+  await expect(row.getByRole("cell", { name: "QA hovered row", exact: true })).toHaveCSS("color", "rgb(238, 244, 237)");
+  await page.getByRole("heading", { name: "Transactions." }).hover();
+  await row.getByRole("button", { name: "Delete transaction: QA hovered row" }).focus();
+  await expect(row).toHaveCSS("background-color", "rgb(45, 57, 48)");
+});
+
+test("all five dropdown pickers follow the theme and support keyboard selection", async ({ page }) => {
+  await seed(page);
+  await page.goto("/transactions");
+  const filter = page.getByRole("combobox", { name: "Filter by transaction type" });
+  await filter.focus();
+  await page.keyboard.press("Space");
+  await expect(filter).toHaveJSProperty("value", "all");
+  await expect.poll(() => filter.evaluate((element) => element.matches(":open"))).toBe(true);
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Enter");
+  await expect(filter).toHaveValue("income");
+
+  async function checkPicker(control, color) {
+    await control.click();
+    await expect.poll(() => control.evaluate((element) => element.matches(":open"))).toBe(true);
+    expect(await control.evaluate((element) =>
+      getComputedStyle(element, "::picker(select)").backgroundColor
+    )).toBe(color);
+    await page.keyboard.press("Escape");
+    await expect.poll(() => control.evaluate((element) => element.matches(":open"))).toBe(false);
+  }
+
+  const darkPanel = "rgb(34, 44, 37)";
+  await checkPicker(filter, darkPanel);
+  await page.getByRole("button", { name: "Add transaction", exact: true }).click();
+  await checkPicker(page.getByRole("combobox", { name: "Transaction type", exact: true }), darkPanel);
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await checkPicker(page.getByRole("combobox", { name: "Category", exact: true }), darkPanel);
+  await page.getByRole("button", { name: "Close transaction form" }).click();
+  await page.goto("/budget");
+  await checkPicker(page.getByRole("combobox", { name: "Budget category" }), darkPanel);
+  await page.goto("/profile?tab=settings");
+  const appearance = page.getByRole("combobox", { name: "Appearance" });
+  await checkPicker(appearance, darkPanel);
+  await appearance.selectOption("light");
+  await checkPicker(appearance, "rgb(252, 253, 251)");
+});

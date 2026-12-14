@@ -121,6 +121,11 @@ html[data-theme="dark"] {
   color: var(--sw-dark-accent);
 }
 
+/* Match the importance of the base table's expense color. */
+[data-theme="dark"] .sw-table .sw-expense {
+  color: var(--sw-dark-danger) !important;
+}
+
 [data-theme="dark"] :is(.sw-expense, .recent-amount.expense) {
   color: var(--sw-dark-danger);
 }

@@ -12,6 +12,7 @@ import {
 import {
   categories,
   formatMoney,
+  getData,
   getTransactions,
   saveData,
 } from "../../finance";
@@ -53,6 +54,13 @@ function newestFirst(a, b) {
   return (Number.isFinite(bTime) ? bTime : 0)
     - (Number.isFinite(aTime) ? aTime : 0);
 }
+function getCustomCategories() {
+  const saved = getData("transactionCategories");
+
+  return Array.isArray(saved)
+    ? saved.filter((category) => typeof category === "string" && category.trim())
+    : [];
+}
 
 const Transaction = () => {
   const [transactions, setTransactions] = useState(getTransactions);
@@ -64,6 +72,44 @@ const Transaction = () => {
   const [form, setForm] = useState(createEmptyForm);
   const [error, setError] = useState("");
   const [now, setNow] = useState(Date.now);
+  const [customCategories, setCustomCategories] = useState(getCustomCategories);
+const [categoryName, setCategoryName] = useState("");
+const [categoryError, setCategoryError] = useState("");
+
+const categoryOptions = [...new Set([
+  ...categories,
+  ...customCategories,
+  ...(form.category ? [form.category] : []),
+])];
+
+const addCustomCategory = () => {
+  const name = categoryName.trim().replace(/\s+/g, " ");
+
+  if (!name || name.length > 40) {
+    setCategoryError("Enter a category name between 1 and 40 characters.");
+    return;
+  }
+
+  const savedCategories = getCustomCategories();
+  const existing = [...categories, ...savedCategories].find(
+    (category) => category.toLowerCase() === name.toLowerCase()
+  );
+
+  try {
+    const updated = existing ? savedCategories : [...savedCategories, name];
+
+    if (!existing) {
+      saveData("transactionCategories", updated);
+    }
+
+    setCustomCategories(updated);
+    setForm((current) => ({ ...current, category: existing ?? name }));
+    setCategoryName("");
+    setCategoryError("");
+  } catch {
+    setCategoryError("Couldn’t save the category. Please try again.");
+  }
+};
 
   useEffect(() => {
     const nextExpiry = transactions.reduce((earliest, transaction) => {
@@ -440,10 +486,45 @@ const Transaction = () => {
                 value={form.category}
                 onChange={handleChange}
               >
-                {categories.map((category) => (
-                  <option key={category}>{category}</option>
+                {categoryOptions.map((category) => (
+                  <option key={category} value={category}>
+                    {category}
+                  </option>
                 ))}
               </select>
+
+              <label htmlFor="custom-transaction-category">Custom category</label>
+              <div className="sw-inline-form">
+                <input
+                  id="custom-transaction-category"
+                  type="text"
+                  placeholder="e.g. Rent"
+                  maxLength={40}
+                  value={categoryName}
+                  onChange={(event) => {
+                    setCategoryName(event.target.value);
+                    setCategoryError("");
+                  }}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter" && !event.nativeEvent.isComposing) {
+                      event.preventDefault();
+                      addCustomCategory();
+                    }
+                  }}
+                />
+
+                <button
+                  type="button"
+                  className="sw-secondary"
+                  onClick={addCustomCategory}
+                >
+                  Add category
+                </button>
+              </div>
+
+              {categoryError && (
+                <p className="auth-error" role="alert">{categoryError}</p>
+              )}
 
               <label htmlFor="transaction-date">Date</label>
               <input

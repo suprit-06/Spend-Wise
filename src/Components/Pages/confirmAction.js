@@ -27,9 +27,7 @@ export function confirmAction({
 
   const confirmButton = dialog.querySelector('[value="confirm"]');
   confirmButton.textContent = confirmLabel;
-  confirmButton.className = danger
-    ? "spendwise-confirm__danger"
-    : "spendwise-confirm__primary";
+  confirmButton.dataset.variant = danger ? "danger" : "primary";
 
   const previousFocus = document.activeElement;
 

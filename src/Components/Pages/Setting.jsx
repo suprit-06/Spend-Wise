@@ -21,6 +21,7 @@ import {
   deleteUser,
   logoutUser,
 } from "../../finance";
+import FormDialog from "./FormDialog";
 import { confirmAction } from "./confirmAction.js";
 import { getTheme, saveTheme } from "../../theme";
 import "./Home.css";
@@ -268,60 +269,62 @@ const Setting = () => {
       </section>
 
       {showDelete && (
-        <div className="sw-overlay">
-          <div className="sw-modal">
-            <div className="sw-toolbar">
-              <h3>Delete your account?</h3>
-              <button
-                className="sw-icon-button"
-                aria-label="Close"
-                onClick={() => setShowDelete(false)}
-                disabled={loading}
-              >
-                <X size={21} />
-              </button>
-            </div>
-
-            <p>
-              This action cannot be undone. Enter your password to confirm
-              account deletion.
-            </p>
-
-            <form className="sw-form" onSubmit={handleDeleteAccount}>
-              <label htmlFor="delete-password">Confirm password</label>
-              <input
-                id="delete-password"
-                type="password"
-                placeholder="Enter your password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                required
-              />
-
-              {error && <div className="auth-error">{error}</div>}
-
-              <button type="submit" className="sw-danger" disabled={loading}>
-                {loading ? (
-                  <>
-                    <LoaderCircle size={18} className="auth-spinner" />
-                    Deleting...
-                  </>
-                ) : (
-                  "Permanently delete account"
-                )}
-              </button>
-
-              <button
-                type="button"
-                className="sw-secondary"
-                disabled={loading}
-                onClick={() => setShowDelete(false)}
-              >
-                Cancel
-              </button>
-            </form>
+        <FormDialog
+          titleId="delete-account-title"
+          onCancel={() => { if (!loading) setShowDelete(false); }}
+        >
+          <div className="sw-toolbar">
+            <h3 id="delete-account-title">Delete your account?</h3>
+            <button
+              className="sw-icon-button"
+              aria-label="Close"
+              onClick={() => setShowDelete(false)}
+              disabled={loading}
+            >
+              <X size={21} />
+            </button>
           </div>
-        </div>
+
+          <p>
+            This action cannot be undone. Enter your password to confirm
+            account deletion.
+          </p>
+
+          <form className="sw-form" onSubmit={handleDeleteAccount}>
+            <label htmlFor="delete-password">Confirm password</label>
+            <input
+              id="delete-password"
+              data-initial-focus
+              type="password"
+              placeholder="Enter your password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              required
+            />
+
+            {error && <div className="auth-error">{error}</div>}
+
+            <button type="submit" className="sw-danger" disabled={loading}>
+              {loading ? (
+                <>
+                  <LoaderCircle size={18} className="auth-spinner" />
+                  Deleting...
+                </>
+              ) : (
+                "Permanently delete account"
+              )}
+            </button>
+
+            <button
+              type="button"
+              className="sw-secondary"
+              disabled={loading}
+              onClick={() => setShowDelete(false)}
+            >
+              Cancel
+            </button>
+          </form>
+        </FormDialog>
       )}
     </div>
   );

@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
 import {
   ArrowDownLeft,
   ArrowUpRight,
@@ -10,9 +11,9 @@ import {
   X,
 } from "lucide-react";
 import {
-  categories,
   formatMoney,
-  getData,
+  getCategoryOptions,
+  getCustomCategories,
   getTransactions,
   saveData,
 } from "../../finance";
@@ -54,20 +55,14 @@ function newestFirst(a, b) {
   return (Number.isFinite(bTime) ? bTime : 0)
     - (Number.isFinite(aTime) ? aTime : 0);
 }
-function getCustomCategories() {
-  const saved = getData("transactionCategories");
-
-  return Array.isArray(saved)
-    ? saved.filter((category) => typeof category === "string" && category.trim())
-    : [];
-}
-
 const Transaction = () => {
+  const location = useLocation();
+  const navigate = useNavigate();
   const [transactions, setTransactions] = useState(getTransactions);
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState("all");
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
-  const [showForm, setShowForm] = useState(false);
+  const [showForm, setShowForm] = useState(() => Boolean(location.state?.openAddTransaction));
   const [editingId, setEditingId] = useState(null);
   const [form, setForm] = useState(createEmptyForm);
   const [error, setError] = useState("");
@@ -77,8 +72,7 @@ const [categoryName, setCategoryName] = useState("");
 const [categoryError, setCategoryError] = useState("");
 
 const categoryOptions = [...new Set([
-  ...categories,
-  ...customCategories,
+  ...getCategoryOptions(customCategories),
   ...(form.category ? [form.category] : []),
 ])];
 
@@ -91,7 +85,7 @@ const addCustomCategory = () => {
   }
 
   const savedCategories = getCustomCategories();
-  const existing = [...categories, ...savedCategories].find(
+  const existing = getCategoryOptions(savedCategories).find(
     (category) => category.toLowerCase() === name.toLowerCase()
   );
 
@@ -153,6 +147,12 @@ const addCustomCategory = () => {
   };
 
   const closeForm = () => {
+    if (location.state?.openAddTransaction) {
+      navigate(location.pathname + location.search + location.hash, {
+        replace: true,
+        state: null,
+      });
+    }
     setShowForm(false);
     setEditingId(null);
     setError("");

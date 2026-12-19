@@ -1,8 +1,15 @@
 # SpendWise
 
-SpendWise is a personal finance dashboard for tracking income, expenses, monthly budgets, and savings goals in Indian rupees. Use it in a browser or try the Android prototype.
+SpendWise is a personal finance dashboard for tracking income, expenses, monthly budgets, and savings goals in Indian rupees. The web app is live, and the Android app is in testing.
 
-[Open SpendWise on the web](https://spend-wise-tau-liart.vercel.app/) · [Run locally](#run-locally) · [Build the Android test APK](#android-test-apk)
+**[Open the live SpendWise website](https://spend-wise-tau-liart.vercel.app/)**
+
+> [!NOTE]
+> **SpendWise for Android · Coming soon**
+>
+> The Android app is in testing. The public APK will be available from the SpendWise website.
+
+[Run locally](#run-locally) · [Build the Android test APK](#android-test-apk)
 
 ## Features
 
@@ -16,7 +23,7 @@ SpendWise is a personal finance dashboard for tracking income, expenses, monthly
 
 ## Screenshots
 
-Screenshots use synthetic sample data.
+Screenshots show the current interface with synthetic sample data.
 
 | Dashboard | Transactions |
 | --- | --- |
@@ -25,6 +32,13 @@ Screenshots use synthetic sample data.
 | Monthly budgets | Savings goals |
 | --- | --- |
 | ![Monthly budget for a sample category](docs/screenshots/budget.png) | ![Sample emergency savings goal](docs/screenshots/goals.png) |
+
+<details>
+<summary>View the sign-in screen</summary>
+
+![SpendWise sign-in screen](docs/screenshots/login.png)
+
+</details>
 
 ## Run locally
 

@@ -27,16 +27,16 @@ Screenshots show the current interface with synthetic sample data.
 
 | Dashboard | Transactions |
 | --- | --- |
-| ![SpendWise dashboard](docs/screenshots/dashboard.png) | ![SpendWise transaction history](docs/screenshots/transactions.png) |
+| ![SpendWise dashboard](docs/screenshots/dashboard-dark.png) | ![SpendWise transaction history](docs/screenshots/transactions-dark.png) |
 
 | Monthly budgets | Savings goals |
 | --- | --- |
-| ![Monthly budget for a sample category](docs/screenshots/budget.png) | ![Sample emergency savings goal](docs/screenshots/goals.png) |
+| ![Monthly budget for a sample category](docs/screenshots/budget-dark.png) | ![Sample emergency savings goal](docs/screenshots/goals-dark.png) |
 
 <details>
 <summary>View the sign-in screen</summary>
 
-![SpendWise sign-in screen](docs/screenshots/login.png)
+![SpendWise sign-in screen](docs/screenshots/login-dark.png)
 
 </details>
 

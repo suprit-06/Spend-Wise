@@ -343,3 +343,61 @@ test("all five dropdown pickers follow the theme and support keyboard selection"
   await appearance.selectOption("light");
   await checkPicker(appearance, "rgb(252, 253, 251)");
 });
+
+test("expense amounts meet dark-mode contrast on regular and hovered rows", async ({ page }) => {
+  await seed(page, { transactions: [
+    transaction("QA contrast expense"),
+    transaction("QA contrast income", { type: "income" }),
+  ] });
+  await page.goto("/transactions");
+  const row = page.getByRole("row", { name: /QA contrast expense/ });
+  const amount = row.locator(".sw-expense");
+  const heading = page.getByRole("heading", { name: "Transactions." });
+
+  async function measure() {
+    return amount.evaluate((cell) => {
+      const color = getComputedStyle(cell).color;
+      let background;
+      for (let node = cell; node; node = node.parentElement) {
+        const candidate = getComputedStyle(node).backgroundColor;
+        if (candidate !== "rgba(0, 0, 0, 0)") {
+          background = candidate;
+          break;
+        }
+      }
+      function luminance(rgb) {
+        const channels = rgb.match(/\d+/g).slice(0, 3).map((channel) => {
+          const value = Number(channel) / 255;
+          return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+        });
+        return channels[0] * 0.2126 + channels[1] * 0.7152 + channels[2] * 0.0722;
+      }
+      const values = [luminance(color), luminance(background)];
+      return { color, background, ratio: (Math.max(...values) + 0.05) / (Math.min(...values) + 0.05) };
+    });
+  }
+
+  await heading.hover();
+  const normal = await measure();
+  await row.hover();
+  const hovered = await measure();
+  for (const [state, result, background] of [
+    ["normal", normal, "rgb(34, 44, 37)"],
+    ["hovered", hovered, "rgb(45, 57, 48)"],
+  ]) {
+    expect(result.color).toBe("rgb(242, 188, 179)");
+    expect(result.background).toBe(background);
+    expect(result.ratio).toBeGreaterThanOrEqual(4.5);
+    console.log(`Expense contrast (${state}): ${result.ratio.toFixed(2)}:1`);
+  }
+  await expect(page.locator(".sw-income")).toHaveCSS("color", "rgb(99, 135, 107)");
+
+  await page.goto("/profile?tab=settings");
+  await page.getByLabel("Appearance").selectOption("light");
+  await page.goto("/transactions");
+  await heading.hover();
+  await expect(amount).toHaveCSS("color", "rgb(180, 125, 113)");
+  await row.hover();
+  await expect(amount).toHaveCSS("color", "rgb(180, 125, 113)");
+  await expect(row).toHaveCSS("background-color", "rgb(238, 242, 235)");
+});

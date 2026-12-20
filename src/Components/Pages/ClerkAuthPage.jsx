@@ -33,7 +33,7 @@ export default function ClerkAuthPage({ register, loading = false }) {
   return (
     <main className="entry-page">
       <header className="entry-header">
-        <div className="entry-brand"><Diamond size={22} aria-hidden="true" /> SpendWise</div>
+        <div className="entry-brand"><img src="/favicon.svg" width="28" height="28" alt="" /> SpendWise</div>
       </header>
       <section className="entry-form" aria-label={register ? "Create a SpendWise account" : "SpendWise sign-in"}>
         {loading ? (

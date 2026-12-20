@@ -2,7 +2,7 @@
     package="com.suprit.spendwise.test" android:versionCode="1" android:versionName="0.1-test">
     <uses-sdk android:minSdkVersion="24" android:targetSdkVersion="35" />
     <uses-permission android:name="android.permission.INTERNET" />
-    <application android:label="SpendWise Test" android:allowBackup="false"
+    <application android:label="SpendWise Test" android:icon="@drawable/spendwise_launcher" android:allowBackup="false"
         android:usesCleartextTraffic="false" android:theme="@android:style/Theme.Material.NoActionBar">
         <activity android:name=".MainActivity" android:exported="true">
             <intent-filter>

@@ -5,7 +5,6 @@ import { useSearchParams } from "react-router-dom";
 import {
   UserRound,
   Mail,
-  Phone,
   Settings,
   ShieldCheck,
   Wallet,
@@ -13,9 +12,6 @@ import {
   Target,
   Save,
   LayoutGrid,
-  CalendarDays,
-  Clock,
-  Monitor,
 } from "lucide-react";
 import {
   getCurrentUser,
@@ -28,18 +24,24 @@ import BalanceAmount from "./BalanceAmount";
 import Setting from "./Setting";
 import "./Home.css";
 
-function getDeviceLabel() {
-  const agent = navigator.userAgent;
-  const platform = navigator.userAgentData?.platform;
-  if (/iPad/.test(agent) || (/Macintosh/.test(agent) && navigator.maxTouchPoints > 1)) return "iPad";
-  if (/iPhone/.test(agent)) return "iPhone";
-  if (/Android/.test(agent)) return /Mobile/.test(agent) ? "Android phone" : "Android tablet";
-  if (/CrOS/.test(agent)) return "Chromebook";
-  if (/Windows/.test(agent)) return "Windows device";
-  if (/Macintosh/.test(agent)) return "Mac";
-  if (/Linux/.test(agent)) return "Linux device";
-  return platform || "Unknown device";
-}
+const profileAppearance = {
+  variables: {
+    colorPrimary: "var(--profile-accent)",
+    colorPrimaryForeground: "var(--profile-accent-ink)",
+    colorBackground: "var(--profile-panel)",
+    colorForeground: "var(--profile-ink)",
+    colorMutedForeground: "var(--profile-muted)",
+    colorInput: "var(--profile-input)",
+    colorInputForeground: "var(--profile-ink)",
+    colorBorder: "var(--profile-border)",
+    borderRadius: "0.875rem",
+    fontFamily: "inherit",
+  },
+  elements: {
+    rootBox: "profile-clerk",
+    cardBox: "profile-clerk-card",
+  },
+};
 
 const Profile = () => {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -55,12 +57,6 @@ const Profile = () => {
 
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
-  const loginTime = clerkAccount ? clerkAccount.sessionStartedAt : sessionStorage.getItem("spendwise_login_time");
-  const loginDate = loginTime ? new Date(loginTime) : null;
-  const loginLabel = loginDate && Number.isFinite(loginDate.getTime())
-    ? loginDate.toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })
-    : "Unavailable";
-
   const transactions = getTransactions();
   const { balance } = getSummary(transactions);
   const goals = getData("goals");
@@ -97,11 +93,6 @@ const Profile = () => {
     .slice(0, 2)
     .map((word) => word[0].toUpperCase())
     .join("");
-
-  const memberSince = new Date(user.createdAt).toLocaleDateString("en-IN", {
-    month: "long",
-    year: "numeric",
-  });
 
   const tabs = [
     { id: "overview", label: "Overview", icon: LayoutGrid },
@@ -161,7 +152,8 @@ const Profile = () => {
 
       {activeTab === "overview" && (
         <div className="profile-tab-content">
-          <div className="sw-grid-3">
+          <h2 className="profile-section-title">Financial overview</h2>
+          <div className="sw-grid-3 profile-overview-grid">
             <article className="sw-card profile-stat">
               <div className="sw-icon">
                 <Wallet size={22} />
@@ -187,63 +179,20 @@ const Profile = () => {
             </article>
           </div>
 
-          <div className="sw-grid-2">
-            <section className="sw-card">
-              <h3>Account information</h3>
-
-              <div className="profile-detail-row">
-                <CalendarDays size={19} />
-                <div>
-                  <small>Member since</small>
-                  <p>{memberSince}</p>
-                </div>
-              </div>
-
-              <div className="profile-detail-row">
-                <Mail size={19} />
-                <div>
-                  <small>Email address</small>
-                  <p>{user.email}</p>
-                </div>
-              </div>
-
-              <div className="profile-detail-row">
-                <Phone size={19} />
-                <div>
-                  <small>Mobile number</small>
-                  <p>{user.phone ? (clerkAccount ? user.phone : `+91 ${user.phone}`) : "Unavailable"}</p>
-                </div>
-              </div>
-            </section>
-
-            <section className="sw-card sw-sage" aria-labelledby="profile-activity">
-              <h3 id="profile-activity">Activity</h3>
-
-              <div className="profile-detail-row">
-                <Clock size={19} aria-hidden="true" />
-                <div>
-                  <small>Login time</small>
-                  <p>{loginLabel}</p>
-                </div>
-              </div>
-
-              <div className="profile-detail-row">
-                <Monitor size={19} aria-hidden="true" />
-                <div>
-                  <small>Device</small>
-                  <p>{getDeviceLabel()}</p>
-                </div>
-              </div>
-            </section>
-          </div>
         </div>
       )}
 
-      {activeTab === "personal" && clerkAccount && <UserProfile routing="hash" />}
+      {activeTab === "personal" && clerkAccount && (
+        <section className="sw-card profile-tab-content profile-personal">
+          <h2 className="profile-section-title">Personal information</h2>
+          <p>Manage your profile, sign-in methods, and account security.</p>
+          <UserProfile routing="hash" appearance={profileAppearance} />
+        </section>
+      )}
 
       {activeTab === "personal" && !clerkAccount && (
-        <section className="sw-card profile-tab-content">
-          <h3>Personal information</h3>
+        <section className="sw-card profile-tab-content profile-personal">
+          <h2 className="profile-section-title">Personal information</h2>
           <p>Update your personal account details.</p>
 
           <form className="sw-form profile-edit-form" onSubmit={handleUpdate}>
@@ -255,8 +204,8 @@ const Profile = () => {
               required
             />
 
-            <label>Email address</label>
-            <input type="email" value={user.email} readOnly />
+            <label htmlFor="profile-email">Email address</label>
+            <input id="profile-email" type="email" value={user.email} readOnly />
             <small>Email is used as your account identifier.</small>
 
             <label htmlFor="profile-phone">Mobile number</label>

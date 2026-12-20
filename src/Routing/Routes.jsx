@@ -1,4 +1,6 @@
 import React from "react";
+import ClerkAuthPage from "../Components/Pages/ClerkAuthPage";
+import { useClerkAccount } from "../clerkAccount";
 
 import {
   Routes,
@@ -21,10 +23,21 @@ import Transaction from "../Components/Pages/Transaction";
 
 import { isAuthenticated } from "../finance";
 
+function useSignedIn() {
+  const account = useClerkAccount();
+  return account ? Boolean(account.profile) : isAuthenticated();
+}
+
+function AuthPage({ register = false }) {
+  const account = useClerkAccount();
+  if (!account) return register ? <Register /> : <Login />;
+  return <ClerkAuthPage key={register ? "register" : "login"} register={register} />;
+}
+
 // Protected pages
 
 const ProtectedRoute = () => {
-  return isAuthenticated()
+  return useSignedIn()
     ? <Outlet />
     : <Navigate to="/login" replace />;
 };
@@ -32,12 +45,13 @@ const ProtectedRoute = () => {
 // Public authentication pages
 
 const PublicRoute = () => {
-  return isAuthenticated()
+  return useSignedIn()
     ? <Navigate to="/home" replace />
     : <Outlet />;
 };
 
 const AppRoutes = () => {
+  const signedIn = useSignedIn();
   return (
     <Routes>
 
@@ -47,7 +61,7 @@ const AppRoutes = () => {
         path="/"
         element={
           <Navigate
-            to={isAuthenticated() ? "/home" : "/login"}
+            to={signedIn ? "/home" : "/login"}
             replace
           />
         }
@@ -57,9 +71,9 @@ const AppRoutes = () => {
 
       <Route element={<PublicRoute />}>
 
-        <Route path="/login" element={<Login />} />
+        <Route path="/login" element={<AuthPage />} />
 
-        <Route path="/register" element={<Register />} />
+        <Route path="/register" element={<AuthPage register />} />
 
       </Route>
 

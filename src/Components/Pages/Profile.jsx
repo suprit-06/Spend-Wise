@@ -1,4 +1,6 @@
 import React, { useState } from "react";
+import { UserProfile } from "@clerk/react";
+import { useClerkAccount } from "../../clerkAccount";
 import { useSearchParams } from "react-router-dom";
 import {
   UserRound,
@@ -43,7 +45,9 @@ const Profile = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const activeTab = searchParams.get("tab") || "overview";
 
-  const [user, setUser] = useState(getCurrentUser);
+  const clerkAccount = useClerkAccount();
+  const [localUser, setUser] = useState(() => clerkAccount ? null : getCurrentUser());
+  const user = clerkAccount?.profile ?? localUser;
   const [form, setForm] = useState({
     name: user?.name || "",
     phone: user?.phone || "",
@@ -51,7 +55,7 @@ const Profile = () => {
 
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
-  const loginTime = sessionStorage.getItem("spendwise_login_time");
+  const loginTime = clerkAccount ? clerkAccount.sessionStartedAt : sessionStorage.getItem("spendwise_login_time");
   const loginDate = loginTime ? new Date(loginTime) : null;
   const loginLabel = loginDate && Number.isFinite(loginDate.getTime())
     ? loginDate.toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })
@@ -61,7 +65,7 @@ const Profile = () => {
   const { balance } = getSummary(transactions);
   const goals = getData("goals");
 
-  const handleUpdate = (e) => {
+  const handleUpdate = async (e) => {
     e.preventDefault();
     setMessage("");
     setError("");
@@ -77,7 +81,7 @@ const Profile = () => {
     }
 
     try {
-      const updated = updateUser(form);
+      const updated = await updateUser(form);
       setUser(updated);
       setMessage("Profile updated successfully.");
     } catch (err) {
@@ -207,7 +211,7 @@ const Profile = () => {
                 <Phone size={19} />
                 <div>
                   <small>Mobile number</small>
-                  <p>+91 {user.phone}</p>
+                  <p>{user.phone ? (clerkAccount ? user.phone : `+91 ${user.phone}`) : "Unavailable"}</p>
                 </div>
               </div>
             </section>
@@ -235,7 +239,9 @@ const Profile = () => {
         </div>
       )}
 
-      {activeTab === "personal" && (
+      {activeTab === "personal" && clerkAccount && <UserProfile routing="hash" />}
+
+      {activeTab === "personal" && !clerkAccount && (
         <section className="sw-card profile-tab-content">
           <h3>Personal information</h3>
           <p>Update your personal account details.</p>

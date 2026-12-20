@@ -1,3 +1,5 @@
+import { getClerkStorageId } from "./clerkStorage.js";
+
 const ACCOUNT_KEY = "spendwise_accounts";
 const SESSION_KEY = "spendwise_session";
 
@@ -250,54 +252,91 @@ export const updateUser = async (details) =>
     return getCurrentUser();
   });
 
-const getStorageKey = (key) => {
+const backupKeys = ["transactions", "budgets", "goals", "transactionCategories", "preferences"];
+const preferenceValue = (data) =>
+  isObject(data) && (data.notifications === undefined || typeof data.notifications === "boolean");
+
+function validData(key, data) {
+  return key === "preferences"
+    ? preferenceValue(data)
+    : Boolean(validRecord[key]) && Array.isArray(data) && data.every(validRecord[key]);
+}
+
+function clerkPrefix(userId) {
+  return `spendwise_clerk_${userId}_`;
+}
+
+function getStorageKey(key) {
+  const clerkId = getClerkStorageId();
+  if (clerkId !== undefined) {
+    if (!clerkId) return null;
+    const prefix = clerkPrefix(clerkId);
+    const generation = localStorage.getItem(prefix + "activeBackup");
+    if (generation !== null && !/^[a-f0-9-]{36}$/.test(generation)) {
+      throw new Error("The local backup pointer is unreadable.");
+    }
+    return generation ? prefix + generation + "_" + key : prefix + key;
+  }
+
   const user = getCurrentUser();
   return user ? `spendwise_${user.id}_${key}` : null;
-};
+}
 
 export const getData = (key, fallback = []) => {
   const storageKey = getStorageKey(key);
-
-  if (!storageKey) return fallback;
-
-  return readStorage(storageKey, fallback, key);
+  return storageKey ? readStorage(storageKey, fallback, key) : fallback;
 };
 
 export const saveData = (key, data) => {
   const storageKey = getStorageKey(key);
-
-  if (!storageKey) {
-    throw new Error("Please login first.");
-  }
-
-  // Refuse to overwrite damaged stored data.
+  if (!storageKey) throw new Error("Please login first.");
   readStorage(storageKey, key === "preferences" ? {} : [], key);
-
-  const encoded = JSON.stringify(data);
-  const valid =
-    key === "preferences"
-      ? isObject(data) &&
-        (data.notifications === undefined ||
-          typeof data.notifications === "boolean")
-      : validRecord[key] &&
-        Array.isArray(data) &&
-        data.every(validRecord[key]);
-
-  if (!valid) {
-    throw new Error(`Invalid ${key} data; nothing was saved.`);
-  }
-
-  localStorage.setItem(storageKey, encoded);
+  if (!validData(key, data)) throw new Error(`Invalid ${key} data; nothing was saved.`);
+  localStorage.setItem(storageKey, JSON.stringify(data));
 };
 
 export const removeData = (key) => {
   const storageKey = getStorageKey(key);
-
-  if (storageKey) {
-    readStorage(storageKey, key === "preferences" ? {} : [], key);
-    localStorage.removeItem(storageKey);
-  }
+  if (!storageKey) return;
+  readStorage(storageKey, key === "preferences" ? {} : [], key);
+  localStorage.removeItem(storageKey);
 };
+
+export function getBackupRecords(userId) {
+  if (!userId || getClerkStorageId() !== userId) throw new Error("Your account changed. Sign in again.");
+  return Object.fromEntries(backupKeys.map((key) => [key, getData(key, key === "preferences" ? {} : [])]));
+}
+
+export function validateBackupRecords(records) {
+  if (!isObject(records) || !backupKeys.every((key) => validData(key, records[key]))) {
+    throw new Error("This backup contains unsupported or damaged records.");
+  }
+}
+
+export function restoreBackupRecords(userId, records) {
+  if (!userId || getClerkStorageId() !== userId) throw new Error("Your account changed. Sign in again.");
+  validateBackupRecords(records);
+
+  const prefix = clerkPrefix(userId);
+  const pointer = prefix + "activeBackup";
+  const keysToReplace = backupKeys.map(getStorageKey);
+  const generation = crypto.randomUUID();
+  const written = [];
+  try {
+    for (const key of backupKeys) {
+      const storageKey = prefix + generation + "_" + key;
+      localStorage.setItem(storageKey, JSON.stringify(records[key]));
+      written.push(storageKey);
+    }
+    // Switch all record types together after every write has succeeded.
+    localStorage.setItem(pointer, generation);
+  } catch (error) {
+    written.forEach((key) => localStorage.removeItem(key));
+    throw error;
+  }
+
+  keysToReplace.forEach((key) => localStorage.removeItem(key));
+}
 
 export const deleteUser = async (password) => {
   const currentUser = getCurrentUser();

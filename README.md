@@ -19,7 +19,7 @@ SpendWise is a personal finance dashboard for tracking income, expenses, monthly
 | Transactions | Search and filter by type, browse six entries at a time by transaction date, and edit new entries for up to 30 minutes. |
 | Budgets and goals | Set monthly limits for built-in or custom categories and record contributions toward savings goals. |
 | Privacy and appearance | Reveal your balance when needed. Choose light or dark mode. Dark-mode expense amounts stay readable on hovered rows. |
-| Profile and assistant | Manage your local profile and settings, export records, and ask the assistant for read-only summaries. |
+| Profile and assistant | Manage your profile and settings, back up records to Google Drive, and ask the assistant for read-only summaries. |
 
 ## Screenshots
 
@@ -58,6 +58,28 @@ Open the URL Vite prints, register a local account, and sign in. Use sample data
 | `npm run build` | Build the web app into `dist/`. |
 | `npm run test:browser` | Run Playwright checks against the built app. Build first and set `CHROME_PATH` if Chrome uses a different path. |
 
+## Clerk sign-in on the website
+
+Create a Clerk application, enable the sign-in methods you want, then copy `.env.example` to `.env.local` and set `VITE_CLERK_PUBLISHABLE_KEY` to the Clerk publishable key. Use a development key with the local website. Restart Vite after changing the variable. For a deployed preview, define the matching publishable key in the hosting environment before building.
+
+Clerk handles sign-up, sign-in, sessions, and profile management. Financial records still live in this browser and use a separate storage namespace for each Clerk user ID. Existing local accounts and records stay in their original storage namespace. A Clerk sign-in creates its own empty financial workspace. Use a build without the Clerk key to access legacy records. The web-only integration leaves the Android test app on local sign-in.
+
+Before enabling Clerk on the live website, test sign-up, reload, sign-out, and switching between two test accounts on a preview. Use synthetic financial records. Plan a verified legacy import before moving existing users.
+
+## Backup and restore
+
+In **Profile → Settings → Backup and restore**, enter a separate backup passphrase and choose **Export backup file** to download an encrypted JSON file. On another device, sign in with the same Clerk account, enter the same passphrase, and use **Import backup file**. Review the preview before confirming that local records should be replaced. Manual files work without a Google Cloud client ID.
+
+### Optional Google Drive backup
+
+Keep the Google Cloud project on the Drive API Standard Tier. The app makes Drive requests only when a user chooses a Drive action. If Google reports a quota limit, use a manual backup file or retry later. Google Cloud controls the project tier.
+
+Create a Google OAuth web client, enable the Google Drive API, and authorize the website and local development origins in Google Cloud. Set `VITE_GOOGLE_DRIVE_CLIENT_ID` to the client ID. Add your Google account as a test user if the consent screen is in testing. Restart Vite or rebuild after setting it.
+
+Go to **Profile → Settings → Backup and restore** while signed in with Clerk. Use **Back up to Google Drive** to encrypt this device’s records and upload them to the app folder in Google Drive. On a different device, sign in with the same Clerk account, choose the same Google account, and enter the same backup passphrase. **Restore from Google Drive** previews the latest backup and asks before replacing records on that device.
+
+The app uses Google Drive’s app-data scope, keeps the Drive access token in memory for the operation, and stores the passphrase only while the form is open. It uploads encrypted transactions, budgets, goals, custom categories and preferences. This is manual backup and restore. If you lose the backup passphrase, SpendWise cannot decrypt the backup.
+
 ## Android test APK
 
 The Android prototype runs the same React build inside a WebView and installs as **SpendWise Test** on Android 7.0 or newer. It uses the separate application ID `com.suprit.spendwise.test` and its own on-device storage. The prototype has been installed and opened on one physical phone. Frame rate across devices and the release bug reported during testing are still unverified.
@@ -80,6 +102,6 @@ The web app uses React, React Router, Vite, and Lucide React. It can be deployed
 ## Data and known limitations
 
 - Accounts and financial records live in local storage. Sessions use session storage. Each browser profile and the Android prototype have their own records.
-- **Profile → Settings** can export financial records as JSON. Keep exports and raw recovery files private because they can contain sensitive financial and account information.
+- Keep raw recovery files private because they can contain sensitive financial and account information.
 - A browser test previously reproduced account loss during concurrent registration in two tabs. Use synthetic data while evaluating the app. See [verification status](VERIFICATION-STATUS.md) for coverage and open issues.
 - The assistant provides deterministic summaries and general budgeting guidance.

@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { useClerkAccount } from "../../clerkAccount";
 import { useNavigate } from "react-router-dom";
 import {
   Bell,
@@ -7,7 +8,6 @@ import {
   Sun,
   Wallet,
   ShieldCheck,
-  Download,
   Trash2,
   UserX,
   X,
@@ -17,17 +17,19 @@ import {
   getData,
   saveData,
   removeData,
-  getCurrentUser,
   deleteUser,
   logoutUser,
 } from "../../finance";
 import FormDialog from "./FormDialog";
+import DriveBackup from "./DriveBackup";
 import { confirmAction } from "./confirmAction.js";
 import { getTheme, saveTheme } from "../../theme";
 import "./Home.css";
 
 const Setting = () => {
   const navigate = useNavigate();
+  const clerkAccount = useClerkAccount();
+  const [signOutError, setSignOutError] = useState("");
   const [theme, setTheme] = useState(getTheme);
   const [themeError, setThemeError] = useState("");
 
@@ -52,8 +54,16 @@ const Setting = () => {
 
     if (!confirmed) return;
 
-    logoutUser();
-    navigate("/login", { replace: true });
+    setSignOutError("");
+    try {
+      if (clerkAccount) await clerkAccount.signOut({ redirectUrl: "/login" });
+      else {
+        logoutUser();
+        navigate("/login", { replace: true });
+      }
+    } catch {
+      setSignOutError("Couldn’t sign out. Please try again.");
+    }
   };
 
   const [preferences, setPreferences] = useState(() =>
@@ -73,29 +83,6 @@ const Setting = () => {
 
     setPreferences(updated);
     saveData("preferences", updated);
-  };
-
-  const exportData = () => {
-    const data = {
-      profile: getCurrentUser(),
-      transactions: getData("transactions"),
-      budgets: getData("budgets"),
-      goals: getData("goals"),
-      preferences,
-    };
-
-    const blob = new Blob([JSON.stringify(data, null, 2)], {
-      type: "application/json",
-    });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-
-    link.href = url;
-    link.download = "SpendWise-backup.json";
-    link.click();
-
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-    setMessage("Financial backup generated.");
   };
 
   const clearData = async () => {
@@ -193,18 +180,7 @@ const Setting = () => {
           </div>
         </div>
 
-        <div className="sw-setting-row">
-          <div className="sw-icon">
-            <Download size={21} />
-          </div>
-          <div className="sw-setting-text">
-            <h4>Export financial data</h4>
-            <p>Download a JSON backup of your account records.</p>
-          </div>
-          <button className="sw-secondary" onClick={exportData}>
-            Export
-          </button>
-        </div>
+        <DriveBackup userId={clerkAccount?.profile?.id} />
 
         <div className="sw-setting-row">
           <div className="sw-icon">
@@ -239,36 +215,40 @@ const Setting = () => {
         </div>
       </section>
 
-      <section className="sw-card profile-danger-zone">
-        <span className="eyebrow">ACCOUNT MANAGEMENT</span>
-        <h3>Delete account</h3>
+      {signOutError && <p className="auth-error" role="alert">{signOutError}</p>}
 
-        <div className="sw-setting-row">
-          <div className="sw-icon danger-icon">
-            <UserX size={21} />
+      {!clerkAccount && (
+        <section className="sw-card profile-danger-zone">
+          <span className="eyebrow">ACCOUNT MANAGEMENT</span>
+          <h3>Delete account</h3>
+
+          <div className="sw-setting-row">
+            <div className="sw-icon danger-icon">
+              <UserX size={21} />
+            </div>
+            <div className="sw-setting-text">
+              <h4>Permanently delete account</h4>
+              <p>
+                Your account and associated financial records will be permanently
+                removed from this browser.
+              </p>
+            </div>
+
+            <button
+              className="sw-danger"
+              onClick={() => {
+                setPassword("");
+                setError("");
+                setShowDelete(true);
+              }}
+            >
+              Delete account
+            </button>
           </div>
-          <div className="sw-setting-text">
-            <h4>Permanently delete account</h4>
-            <p>
-              Your account and associated financial records will be permanently
-              removed from this browser.
-            </p>
-          </div>
+        </section>
+      )}
 
-          <button
-            className="sw-danger"
-            onClick={() => {
-              setPassword("");
-              setError("");
-              setShowDelete(true);
-            }}
-          >
-            Delete account
-          </button>
-        </div>
-      </section>
-
-      {showDelete && (
+      {!clerkAccount && showDelete && (
         <FormDialog
           titleId="delete-account-title"
           onCancel={() => { if (!loading) setShowDelete(false); }}

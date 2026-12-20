@@ -2,7 +2,6 @@ import React, { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 
 import {
-  Diamond,
   UserRound,
   Mail,
   Phone,
@@ -116,7 +115,7 @@ const Register = () => {
       <section className="auth-visual">
 
         <div className="auth-brand">
-          <Diamond size={24} />
+          <img src="/favicon.svg" width="28" height="28" alt="" />
           <span>SPENDWISE</span>
         </div>
 

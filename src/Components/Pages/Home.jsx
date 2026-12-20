@@ -8,7 +8,6 @@ import {
   List,
   ChartNoAxesCombined,
   LayoutGrid,
-  Diamond,
   Asterisk,
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
@@ -118,7 +117,7 @@ const expensePercentage =
         <header className="dashboard-header">
           <div>
             <div className="brand-label">
-              <Diamond size={13} />
+              <img src="/favicon.svg" width="19" height="19" alt="" />
               SPENDWISE PERSONAL FINANCE
             </div>
 

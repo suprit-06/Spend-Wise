@@ -7,7 +7,6 @@ import {
 } from "react-router-dom";
 
 import {
-  Diamond,
   Mail,
   LockKeyhole,
   Eye,
@@ -78,7 +77,7 @@ const Login = () => {
       <section className="auth-visual">
 
         <div className="auth-brand">
-          <Diamond size={24} />
+          <img src="/favicon.svg" width="28" height="28" alt="" />
           <span>SPENDWISE</span>
         </div>
 

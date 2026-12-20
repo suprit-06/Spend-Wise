@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { CloudUpload } from "lucide-react";
 import { getBackupRecords, restoreBackupRecords, validateBackupRecords } from "../../finance";
 import { getClerkStorageId } from "../../clerkStorage";
-import { encryptBackup, decryptBackup, maxBackupFileBytes } from "../../backupCrypto";
+import { encryptBackup, decryptBackup, generateBackupRecoveryKey, maxBackupFileBytes } from "../../backupCrypto";
 import { connectDrive, downloadLatestBackup, loadDriveIdentity, uploadBackup } from "../../driveBackup";
 import { confirmAction } from "./confirmAction.js";
 
@@ -28,7 +28,10 @@ function downloadFile(envelope) {
 export default function DriveBackup({ userId }) {
   const fileInput = useRef(null);
   const opener = useRef(null);
+  const lastBackupKey = useRef(null);
   const passphraseInput = useRef(null);
+  const [keyMethod, setKeyMethod] = useState("generated");
+  const [copied, setCopied] = useState(false);
   const [mode, setMode] = useState("");
   const [file, setFile] = useState(null);
   const [showPassphrase, setShowPassphrase] = useState(false);
@@ -57,7 +60,14 @@ export default function DriveBackup({ userId }) {
 
   function chooseAction(event) {
     opener.current = event.currentTarget;
-    setMode(event.currentTarget.value);
+    const action = event.currentTarget.value;
+    const previous = action.endsWith("-export") ? lastBackupKey.current : null;
+    setMode(action);
+    setFile(null);
+    setKeyMethod(previous?.method ?? "generated");
+    setPassphrase(previous?.value ?? "");
+    setCopied(false);
+    setShowPassphrase(false);
     setError("");
     setStatus("");
   }
@@ -67,13 +77,36 @@ export default function DriveBackup({ userId }) {
     setFile(null);
     setPassphrase("");
     setShowPassphrase(false);
+    setCopied(false);
     setError("");
     opener.current?.focus();
+  }
+
+  function selectKeyMethod(method) {
+    setKeyMethod(method);
+    setPassphrase(method === "generated" ? generateBackupRecoveryKey() : "");
+    setShowPassphrase(false);
+    setCopied(false);
+    setError("");
+  }
+
+  async function copyRecoveryKey() {
+    try {
+      await navigator.clipboard.writeText(passphrase);
+      setCopied(true);
+    } catch {
+      setShowPassphrase(true);
+      setError("Clipboard access was unavailable. Select and copy the recovery key.");
+    }
   }
 
   function checkPassphrase(restore) {
     setError("");
     setStatus("");
+    if (!restore && keyMethod === "generated" && !passphrase) {
+      setError("Generate a recovery key and save it before creating the backup.");
+      return false;
+    }
     if (!passphrase || (!restore && passphrase.length < 12)) {
       setError(restore ? "Enter your backup passphrase." : "Use a backup passphrase with at least 12 characters.");
       return false;
@@ -138,6 +171,7 @@ export default function DriveBackup({ userId }) {
           downloadFile(envelope);
           setStatus("Encrypted backup file prepared for download.");
         }
+        lastBackupKey.current = { value: passphrase, method: keyMethod };
       }
       closeAction();
     } catch (problem) {
@@ -148,7 +182,7 @@ export default function DriveBackup({ userId }) {
   }
 
   return (
-    <div className="sw-setting-row">
+    <div className="sw-setting-row sw-backup-row">
       <div className="sw-icon"><CloudUpload size={21} aria-hidden="true" /></div>
       <div className="sw-setting-text">
         <h4>Backup and restore</h4>
@@ -157,7 +191,7 @@ export default function DriveBackup({ userId }) {
         ) : (
           <div className="sw-form">
             <p>Create an encrypted backup or restore one on this device.</p>
-            <div className="sw-inline-form" role="group" aria-label="Choose a backup or restore action">
+            <div className="sw-inline-form sw-backup-actions" role="group" aria-label="Choose a backup or restore action">
               {Object.entries(actionLabels).filter(([action]) => clientId || !action.startsWith("drive-")).map(([action, label]) => (
                 <button
                   key={action}
@@ -166,10 +200,7 @@ export default function DriveBackup({ userId }) {
                   className={action === "drive-export" ? "sw-primary" : "sw-secondary"}
                   disabled={busy || (action.startsWith("drive-") && !ready)}
                   aria-expanded={mode === action}
-                  onClick={mode === action ? closeAction : (event) => {
-                    closeAction();
-                    chooseAction(event);
-                  }}
+                  onClick={mode === action ? closeAction : chooseAction}
                 >
                   {label}
                 </button>
@@ -192,36 +223,66 @@ export default function DriveBackup({ userId }) {
                     />
                   </>
                 )}
-                {(mode !== "file-import" || file) && (
+                {!restoring && (
+                  <div className="sw-inline-form sw-backup-actions" role="group" aria-label="Backup protection">
+                    <button type="button" className="sw-secondary" disabled={busy || (keyMethod === "generated" && Boolean(passphrase))} onClick={() => selectKeyMethod("generated")}>
+                      Generate recovery key
+                    </button>
+                    <button type="button" className="sw-secondary" disabled={busy} aria-pressed={keyMethod === "custom"} onClick={() => selectKeyMethod("custom")}>
+                      Use my own passphrase
+                    </button>
+                  </div>
+                )}
+                {(restoring ? mode !== "file-import" || file : keyMethod === "custom" || passphrase) && (
                   <>
-                    <label htmlFor="drive-backup-passphrase">Backup passphrase</label>
-                    <input
-                      id="drive-backup-passphrase"
-                      ref={passphraseInput}
-                      type={showPassphrase ? "text" : "password"}
-                      autoComplete={restoring ? "off" : "new-password"}
-                      aria-describedby="drive-backup-hint"
-                      value={passphrase}
-                      onChange={(event) => setPassphrase(event.target.value)}
-                      disabled={busy}
-                    />
+                    <label htmlFor="drive-backup-passphrase">{restoring ? "Recovery key or backup passphrase" : keyMethod === "generated" ? "Recovery key" : "Backup passphrase"}</label>
+                    <div className="sw-backup-passphrase">
+                      <input
+                        id="drive-backup-passphrase"
+                        ref={passphraseInput}
+                        type={showPassphrase ? "text" : "password"}
+                        name="spendwise-backup-key"
+                        autoComplete={restoring ? "section-backup current-password" : "section-backup new-password"}
+                        readOnly={!restoring && keyMethod === "generated"}
+                        aria-describedby="drive-backup-hint"
+                        value={passphrase}
+                        onChange={(event) => setPassphrase(event.target.value)}
+                        disabled={busy}
+                      />
+                      <button type="button" className="sw-secondary" disabled={busy} onClick={() => setShowPassphrase(!showPassphrase)}>
+                        {showPassphrase ? "Hide key" : "Show key"}
+                      </button>
+                    </div>
+                    {!restoring && keyMethod === "generated" && (
+                      <div className="sw-inline-form sw-backup-actions">
+                        <button type="button" className="sw-secondary" disabled={busy} onClick={copyRecoveryKey}>
+                          Copy recovery key
+                        </button>
+                        {copied && <span role="status">Recovery key copied.</span>}
+                      </div>
+                    )}
                     <p id="drive-backup-hint">
                       {restoring
-                        ? "Enter the passphrase you used to create this backup."
-                        : "Use at least 12 characters. Save this passphrase so you can restore the backup later."}
+                        ? "Enter the recovery key or passphrase you used to create this backup."
+                        : keyMethod === "generated"
+                          ? "Save this recovery key in your password manager before creating the backup. You’ll need it to restore."
+                          : "Use at least 12 characters. Save this passphrase so you can restore later."}
                     </p>
-                    <button type="button" className="sw-secondary" onClick={() => setShowPassphrase(!showPassphrase)}>
-                      {showPassphrase ? "Hide passphrase" : "Show passphrase"}
-                    </button>
                   </>
                 )}
-                <div className="sw-inline-form">
-                  <button type="submit" className="sw-primary" disabled={busy || (mode === "file-import" && !file)}>
+                <div className="sw-inline-form sw-backup-actions">
+                  <button type="submit" className="sw-primary" disabled={busy || (mode === "file-import" && !file) || (!restoring && keyMethod === "generated" && !passphrase)}>
                     {restoring ? "Review backup" : mode === "file-export" ? "Download backup" : "Save to Google Drive"}
                   </button>
                   <button type="button" className="sw-secondary" disabled={busy} onClick={closeAction}>Cancel</button>
                 </div>
               </form>
+            )}
+            {restoring && (
+              <details>
+                <summary>Lost your recovery key or passphrase?</summary>
+                <p>Check your password manager for the original recovery key or passphrase. If your records are still available on another device, use that device to create a new backup with a new passphrase.</p>
+              </details>
             )}
             {busy && <p role="status">{restoring ? "Reading your backup." : "Creating your backup."}</p>}
             {status && <p role="status">{status}</p>}

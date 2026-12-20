@@ -14,6 +14,11 @@ function toBase64(bytes) {
   return btoa(parts.join(""));
 }
 
+export function generateBackupRecoveryKey() {
+  const random = crypto.getRandomValues(new Uint8Array(24));
+  return toBase64(random).replaceAll("+", "-").replaceAll("/", "_");
+}
+
 function fromBase64(value) {
   if (typeof value !== "string" || value.length > Math.ceil(maxBytes * 4 / 3) + 4) {
     throw new Error("Invalid backup encoding.");

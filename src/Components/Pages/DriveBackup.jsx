@@ -6,6 +6,13 @@ import { encryptBackup, decryptBackup, maxBackupFileBytes } from "../../backupCr
 import { connectDrive, downloadLatestBackup, loadDriveIdentity, uploadBackup } from "../../driveBackup";
 import { confirmAction } from "./confirmAction.js";
 
+const actionLabels = {
+  "drive-export": "Back up to Google Drive",
+  "drive-restore": "Restore from Google Drive",
+  "file-export": "Export backup file",
+  "file-import": "Import backup file",
+};
+
 const clientId = import.meta.env.VITE_GOOGLE_DRIVE_CLIENT_ID?.trim();
 
 function downloadFile(envelope) {
@@ -20,6 +27,12 @@ function downloadFile(envelope) {
 
 export default function DriveBackup({ userId }) {
   const fileInput = useRef(null);
+  const opener = useRef(null);
+  const passphraseInput = useRef(null);
+  const [mode, setMode] = useState("");
+  const [file, setFile] = useState(null);
+  const [showPassphrase, setShowPassphrase] = useState(false);
+  const restoring = mode === "drive-restore" || mode === "file-import";
   const [ready, setReady] = useState(false);
   const [driveError, setDriveError] = useState("");
   const [passphrase, setPassphrase] = useState("");
@@ -36,6 +49,27 @@ export default function DriveBackup({ userId }) {
     );
     return () => { active = false; };
   }, [userId]);
+
+  useEffect(() => {
+    if (mode === "file-import" && !file) fileInput.current?.focus();
+    else if (mode) passphraseInput.current?.focus();
+  }, [mode, file]);
+
+  function chooseAction(event) {
+    opener.current = event.currentTarget;
+    setMode(event.currentTarget.value);
+    setError("");
+    setStatus("");
+  }
+
+  function closeAction() {
+    setMode("");
+    setFile(null);
+    setPassphrase("");
+    setShowPassphrase(false);
+    setError("");
+    opener.current?.focus();
+  }
 
   function checkPassphrase(restore) {
     setError("");
@@ -68,14 +102,19 @@ export default function DriveBackup({ userId }) {
     window.location.reload();
   }
 
-  async function runBackup(mode, file) {
-    const restore = mode === "drive-restore" || mode === "file-import";
-    if (!checkPassphrase(restore)) return;
+  async function runBackup(event) {
+    event.preventDefault();
+    if (busy || !checkPassphrase(restoring)) return;
+    if (mode === "file-import" && !file) {
+      setError("Choose a SpendWise backup file.");
+      fileInput.current?.focus();
+      return;
+    }
     setBusy(true);
 
     try {
       const token = mode.startsWith("drive-") ? await connectDrive(clientId) : null;
-      if (restore) {
+      if (restoring) {
         let envelope;
         if (file) {
           if (file.size > maxBackupFileBytes) throw new Error("This backup is too large to restore.");
@@ -100,18 +139,12 @@ export default function DriveBackup({ userId }) {
           setStatus("Encrypted backup file prepared for download.");
         }
       }
-      setPassphrase("");
+      closeAction();
     } catch (problem) {
       setError(problem.message || "Backup could not be completed.");
     } finally {
       setBusy(false);
     }
-  }
-
-  function importFile(event) {
-    const file = event.target.files?.[0];
-    event.target.value = "";
-    if (file) void runBackup("file-import", file);
   }
 
   return (
@@ -123,39 +156,74 @@ export default function DriveBackup({ userId }) {
           <p>Backup and restore are available with Clerk sign-in.</p>
         ) : (
           <div className="sw-form">
-            <label htmlFor="drive-backup-passphrase">Backup passphrase</label>
-            <input
-              id="drive-backup-passphrase"
-              type="password"
-              autoComplete="off"
-              value={passphrase}
-              onChange={(event) => setPassphrase(event.target.value)}
-              disabled={busy}
-            />
-            <p>Keep your passphrase safe. Sign in to the same SpendWise account on another device to restore.</p>
-            <div className="sw-inline-form" role="group" aria-label="Backup file actions">
-              <button type="button" className="sw-secondary" disabled={busy} onClick={() => runBackup("file-export")}>
-                Export backup file
-              </button>
-              <button type="button" className="sw-secondary" disabled={busy} onClick={() => {
-                if (checkPassphrase(true)) fileInput.current.click();
-              }}>
-                Import backup file
-              </button>
-              <input ref={fileInput} type="file" accept=".json,application/json" hidden onChange={importFile} />
+            <p>Create an encrypted backup or restore one on this device.</p>
+            <div className="sw-inline-form" role="group" aria-label="Choose a backup or restore action">
+              {Object.entries(actionLabels).filter(([action]) => clientId || !action.startsWith("drive-")).map(([action, label]) => (
+                <button
+                  key={action}
+                  type="button"
+                  value={action}
+                  className={action === "drive-export" ? "sw-primary" : "sw-secondary"}
+                  disabled={busy || (action.startsWith("drive-") && !ready)}
+                  aria-expanded={mode === action}
+                  onClick={mode === action ? closeAction : (event) => {
+                    closeAction();
+                    chooseAction(event);
+                  }}
+                >
+                  {label}
+                </button>
+              ))}
             </div>
-            {clientId ? (
-              <div className="sw-inline-form" role="group" aria-label="Google Drive backup actions">
-                <button type="button" className="sw-primary" disabled={!ready || busy} onClick={() => runBackup("drive-export")}>
-                  Back up to Google Drive
-                </button>
-                <button type="button" className="sw-secondary" disabled={!ready || busy} onClick={() => runBackup("drive-restore")}>
-                  Restore from Google Drive
-                </button>
-              </div>
-            ) : <p>Google Drive backup is unavailable on this deployment. You can still export or import a file.</p>}
+            {!clientId && <p>Google Drive is unavailable here. You can still use a backup file.</p>}
             {driveError && <p className="auth-error" role="alert">{driveError}</p>}
-            {busy && <p role="status">Working on your backup…</p>}
+            {mode && (
+              <form className="sw-form" onSubmit={runBackup} aria-label={actionLabels[mode]}>
+                {mode === "file-import" && (
+                  <>
+                    <label htmlFor="drive-backup-file">Choose your backup file</label>
+                    <input
+                      id="drive-backup-file"
+                      ref={fileInput}
+                      type="file"
+                      accept=".json,application/json"
+                      disabled={busy}
+                      onChange={(event) => setFile(event.target.files?.[0] ?? null)}
+                    />
+                  </>
+                )}
+                {(mode !== "file-import" || file) && (
+                  <>
+                    <label htmlFor="drive-backup-passphrase">Backup passphrase</label>
+                    <input
+                      id="drive-backup-passphrase"
+                      ref={passphraseInput}
+                      type={showPassphrase ? "text" : "password"}
+                      autoComplete={restoring ? "off" : "new-password"}
+                      aria-describedby="drive-backup-hint"
+                      value={passphrase}
+                      onChange={(event) => setPassphrase(event.target.value)}
+                      disabled={busy}
+                    />
+                    <p id="drive-backup-hint">
+                      {restoring
+                        ? "Enter the passphrase you used to create this backup."
+                        : "Use at least 12 characters. Save this passphrase so you can restore the backup later."}
+                    </p>
+                    <button type="button" className="sw-secondary" onClick={() => setShowPassphrase(!showPassphrase)}>
+                      {showPassphrase ? "Hide passphrase" : "Show passphrase"}
+                    </button>
+                  </>
+                )}
+                <div className="sw-inline-form">
+                  <button type="submit" className="sw-primary" disabled={busy || (mode === "file-import" && !file)}>
+                    {restoring ? "Review backup" : mode === "file-export" ? "Download backup" : "Save to Google Drive"}
+                  </button>
+                  <button type="button" className="sw-secondary" disabled={busy} onClick={closeAction}>Cancel</button>
+                </div>
+              </form>
+            )}
+            {busy && <p role="status">{restoring ? "Reading your backup." : "Creating your backup."}</p>}
             {status && <p role="status">{status}</p>}
             {error && <p className="auth-error" role="alert">{error}</p>}
           </div>
